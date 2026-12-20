@@ -1,0 +1,780 @@
+/* Keep the menu's surfaces mounted, including the original board texture. */
+.nav-stack {position:relative;display:flex;flex-direction:column;flex:1 0 auto}
+/* Play and Hint share a single dark surface during the hand-off. */
+.lobby:has(.game-room:not([hidden])) .nav-stack::before {
+  content:"";position:absolute;inset:0 0 auto;height:var(--height);
+  pointer-events:none;border-radius:1.04em;
+  background:linear-gradient(115deg,#244976,#132d51 76%);
+  box-shadow:0 3px 0 #0d2340;
+  animation:carry-play .4s ease forwards;
+}
+.lobby:not(.in-game):has(.game-room:not([hidden])) .nav-stack::before {animation-name:carry-back}
+@keyframes carry-play {0%,60%{opacity:1}to{opacity:0}}
+@keyframes carry-back {from{opacity:0}25%,70%{opacity:1}to{opacity:0}}
+.game-room {display:contents;--rival:var(--blue)}
+.lobby:has(.game-room:not([hidden])) :is(.sections,.idea,.open-nav,.match) {
+  transition:opacity .25s ease .065s,transform .4s var(--ease) .065s,translate .45s var(--ease);
+}
+.lobby.in-game:has(.game-room) :is(.sections,.idea,.open-nav,.match) {
+  opacity:0!important;pointer-events:none;transform:translateX(var(--retreat,-.65em));
+  transition:opacity .16s,transform .21s ease-in;
+}
+.in-game :is(.match,.sections) {--retreat:0px}
+.nav-stack .duel-tools .best {height:var(--height);border-radius:1.04em}
+.in-game .nav-stack .best {--slide:0px}
+.in-game .formation,.in-game .light-mask {visibility:hidden}
+.in-game .army-preview {overflow:visible}
+.in-game .army-preview .squares {border-radius:inherit}
+.lobby:not(.in-game) .arena {opacity:0;transition:opacity .26s ease}
+.duel-tools,.scores {
+  position:absolute;inset:0;pointer-events:auto;
+  font-weight:750;letter-spacing:-.025em;
+}
+.duel-tools {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+  gap:.68em .5em;
+}
+.duel-tools button {
+  flex-direction:column;gap:.33em;height:5.05em;position:relative;
+  font-size:.83em;line-height:1.14;letter-spacing:-.03em;
+  border-radius:1em;color:#1b395f;background:#ffffffed;
+  box-shadow:0 3px 0 #c2d8ef,0 6px 13px -7px #1c4a7b48;
+  transition:background-color .2s,box-shadow .2s,color .2s;
+  outline-color:#2455ae;outline-offset:3px;
+}
+.duel-tools svg {
+  width:2.05em;height:2.05em;fill:none;stroke:#132e50;stroke-width:1.9;
+  stroke-linejoin:round;stroke-linecap:round;overflow:visible;
+  transition:filter .2s,opacity .2s;
+}
+.duel-tools .best {
+  grid-column:span 2;flex-direction:row;gap:.58em;height:3.12em;
+  font-size:1em;color:white;overflow:hidden;
+  background:linear-gradient(115deg,#244976,#132d51 76%);
+  box-shadow:inset 0 1px 1px #ffffff30,0 3px 0 #0d2340,0 9px 17px -8px #122e5466;
+}
+.best::before {
+  content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(115deg,transparent 36%,#c3efff24 46%,transparent 46% 49%,#fff3 49%,transparent 62%);
+}
+.duel-tools .best[aria-pressed=true] {background:#1858a8;box-shadow:0 3px 0 #13386b}
+.duel-tools button:disabled {background-color:#e1eefb;color:#516c8c;box-shadow:0 2px 0 #ccdef2;cursor:default}
+.duel-tools .best:disabled {background:#dcebf9}
+.duel-tools :disabled svg {filter:grayscale(.78);opacity:.62}
+.duel-tools button:enabled:not(.best):is(:hover,:focus-visible) {background-color:#fff;box-shadow:0 3px 0 #98bce4,0 9px 18px -8px #19477c55}
+.duel-tools button:enabled:active {box-shadow:inset 0 3px 5px #193b6333}
+.duel-tools button:enabled:active > * {translate:0 2px}
+.duel-tools button > * {transition:translate .15s var(--ease),filter .24s,opacity .24s}
+.advice {grid-column:1/-1;text-align:center;color:#174c91;font-size:.88em;font-variant-numeric:tabular-nums}
+.advice:empty {display:none}
+.duel-tools svg g,.door {transform-origin:16px 16px}
+.door {transform-origin:4px 16px;transition:transform .35s var(--spring)}
+.out,.rays {transition:transform .34s var(--spring)}
+.exit:is(:hover,:focus-visible) .door {transform:scaleX(.48) skewY(-12deg)}
+.exit:is(:hover,:focus-visible) .out {transform:translateX(3px)}
+.best:is(:enabled:hover,:focus-visible,[aria-pressed=true]) .bulb {animation:lit .52s var(--ease)}
+.best:is(:enabled:hover,:focus-visible)::before {animation:glint .72s var(--ease)}
+.best[aria-busy]::before {animation:glint 1.25s ease-in-out infinite}
+.best[aria-busy] .bulb {animation:lit .92s ease-in-out infinite}
+.rays {transform-origin:16px 13px;transform:scale(.74);opacity:0}
+.best:is(:enabled:hover,:focus-visible,[aria-pressed=true]) .rays {transform:scale(1);opacity:1}
+.undo:enabled:is(:hover,:focus-visible) g {animation:rewind .5s var(--ease)}
+.redo:enabled:is(:hover,:focus-visible) g {animation:replay .5s var(--ease)}
+.restart:is(:hover,:focus-visible) g {animation:revolve .6s var(--ease)}
+@keyframes lit {35%{transform:translateY(-2px) rotate(10deg)}70%{transform:rotate(-6deg)}}
+@keyframes glint {to{transform:translateX(100%)}}
+@keyframes rewind {32%{transform:translateX(-4px) rotate(-12deg)}68%{transform:translateX(1px)}}
+@keyframes replay {22%{transform:translateX(-2px) scaleX(.85)}54%{transform:translateX(4px) rotate(10deg)}}
+@keyframes revolve {0%{transform:rotate(0)}to{transform:rotate(-360deg)}}
+
+.scores {
+  left:auto;width:var(--panel);padding:clamp(12px,3.3svh,42px) 1.18em;
+  display:flex;flex-direction:column;gap:clamp(12px,3.5svh,52px);
+  font-size:clamp(15px,min(1.24vw,2.22svh),22px);font-variant-numeric:tabular-nums;
+}
+.seat {display:grid;gap:.66em;position:relative}
+.identity {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:.58em}
+.identity strong {font-size:1.22em;font-weight:800;letter-spacing:-.035em}
+.identity span {font-size:.91em;color:#425f83}
+.identity svg {grid-row:span 2;width:2.75em;stroke:#183753;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.rival-level {grid-column:2}
+.player .identity {display:flex;justify-content:space-between;padding-inline:.25em}
+.player .turn {color:#16614b;display:flex;align-items:center;gap:.47em}
+.turn::before {content:"";width:.55em;aspect-ratio:1;border-radius:50%;background:#29c789}
+.thinking .turn {color:#2a527d}
+.thinking .turn::before {background:var(--rival);animation:ponder 1.4s ease-in-out infinite}
+.thinking .bot-eyes {animation:look 1.9s ease-in-out infinite}
+@keyframes look {25%,42%{translate:2px 0}65%,80%{translate:-2px 0}}
+@keyframes ponder {50%{scale:.65;opacity:.45}}
+.asleep *,.asleep *::after {animation-play-state:paused!important}
+.player .danger {color:#af2736}
+.danger::before {background:#cf3945}
+.taken {display:flex;min-width:0;height:1.66em;padding-left:.38em}
+.taken img {min-width:0;width:1.66em;margin-left:-.38em;object-fit:contain}
+.caught {animation:collect .4s var(--ease)}
+@keyframes collect {
+  from{opacity:0;transform:translate(-45%,-35%) rotate(-24deg) scale(1.45)}
+  55%{opacity:1;transform:translateY(4%) rotate(5deg) scale(.96)}
+}
+.moves {display:flex;flex-direction:column;min-height:0;flex:1;gap:.52em}
+.columns,.scoresheet {display:grid;grid-template-columns:1.85em repeat(2,minmax(0,1fr));text-align:center;gap:.25em}
+.columns {align-items:center;color:#445e80;padding-bottom:.64em;border-bottom:1px solid #c6dbf0}
+.columns span {font-size:.89em;display:flex;align-items:center;justify-content:center;gap:.43em}
+.columns span:first-child {grid-column:2}
+.columns span::before {content:"";width:.74em;height:.74em;background:white;box-shadow:0 0 0 1.4px #385477;border-radius:50%}
+.columns span+span::before {background:#203555;box-shadow:0 0 0 1.4px #203555}
+.scoresheet {position:relative;align-content:start;align-items:center;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#98b8db transparent}
+.scoresheet:empty {display:none}
+.scoresheet.scrolled {mask-image:linear-gradient(transparent,#000 1em)}
+.scoresheet span {font-size:.84em;color:#536f92}
+.scoresheet b {font-weight:740;line-height:1.3;padding:.31em .05em;border-radius:.55em}
+.scoresheet b:last-child {background:#cfe6ff;color:#124b9a;animation:game-in .24s var(--ease)}
+@keyframes game-in {from{opacity:0;translate:0 .55em}}
+.in-game :is(.duel-tools button,.seat,.moves) {animation:ink-in .42s var(--ease) backwards;animation-delay:var(--deal,.11s)}
+.duel-tools .undo,.duel-tools .redo,.moves {--deal:.145s}
+.duel-tools .restart,.duel-tools .exit,.player {--deal:.18s}
+.duel-tools button {--slide:-1.15em}
+@keyframes ink-in {
+  from {opacity:0;transform:translateX(var(--slide,1.15em))}
+  to {opacity:1;transform:none}
+}
+.lobby:not(.in-game) :is(.duel-tools,.scores) {opacity:0;transition:opacity .17s,transform .23s ease-in;transform:translateX(.85em)}
+.lobby:not(.in-game) .duel-tools {transform:none}
+.arena {position:absolute;isolation:isolate;inset:0;container-type:inline-size;border-radius:inherit}
+.squares,.pieces {position:absolute;inset:0;border-radius:inherit}
+.squares {display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);touch-action:none;overflow:hidden}
+.squares button {
+  position:relative;border-radius:0;cursor:default;touch-action:none;
+  transition:background-color .18s,box-shadow .15s;
+  color:#375782;font-size:clamp(8px,1.68cqw,16px);line-height:1;letter-spacing:0;
+}
+.squares button::before,.squares button::after {position:absolute;font-weight:800;text-shadow:0 1px 1px #ffffffa6}
+.squares button::before {content:attr(data-rank);left:6%;top:6%}
+.squares button::after {content:attr(data-file);right:6%;bottom:5%}
+.squares .playable {cursor:grab}
+.squares .last {background-color:#ffd75585}
+.squares .selected {background-color:#66ecc3c4}
+.squares .legal,.squares .take {cursor:pointer}
+.squares .legal {background-image:radial-gradient(circle,#1b507e94 0 14%,transparent 16%)}
+.squares .take {background-image:radial-gradient(circle,transparent 58%,#15658bab 59% 65%,transparent 66%)}
+.squares .checked {background-color:#ff817c}
+.squares .aim {box-shadow:inset 0 0 0 .43cqw #ffffffb5}
+.squares :is(.legal,.take).aim {background-color:#65e8bcc9}
+.squares button:focus-visible {outline:.45cqw solid #154895;outline-offset:-.48cqw}
+@media(hover:hover) {
+  .squares .playable:not(.selected):hover {box-shadow:inset 0 0 0 .38cqw #ffffffb0}
+  .squares :is(.legal,.take):hover {background-color:#68ecbd9e}
+}
+.pieces {pointer-events:none}
+.move-seal {position:absolute;width:8.6%;translate:-50% -50%;pointer-events:none;opacity:0}
+.chessman,.landing {position:absolute;top:0;left:0;width:12.5%;height:12.5%}
+.chessman::before {
+  content:"";position:absolute;inset:86% 12% -1%;
+  background:radial-gradient(ellipse,#2f507867,transparent 69%);
+  transition:opacity .15s,scale .15s;
+}
+.chessman img {position:absolute;inset:3%;width:94%;height:94%;transition:translate .16s var(--ease),scale .17s var(--ease)}
+.dropping img {transform-origin:50% 92%}
+.dropping::before {animation:footprint .20s ease-out var(--contact) backwards}
+.dropping::after {
+  content:"";position:absolute;inset:79% 6% -4%;border-radius:50%;opacity:0;
+  border:.32cqw solid #fff;animation:touchdown .24s ease-out var(--contact);
+}
+@keyframes footprint {
+  from {opacity:0;scale:.35}
+  20% {opacity:1;scale:1.25}
+  65% {opacity:.5;scale:.81}
+}
+@keyframes touchdown {
+  from {scale:.36;opacity:0}
+  16% {opacity:.85}
+  to {scale:1.3;opacity:0}
+}
+.chessman.chosen img {translate:0 -7%;scale:1.04}
+.chessman.held img {translate:0 0;scale:1.1;transition:scale .14s var(--ease)}
+.chessman.held::before {opacity:.55;scale:.76}
+.chessman.waiting {opacity:.12;transition:opacity .13s}
+.arena:has(.held) .squares,.arena:has(.held) .squares button {cursor:grabbing}
+.landing {box-shadow:inset 0 0 0 .36cqw #fff;border-radius:50%;opacity:0}
+.game-dialog {
+  width:min(22em,92vw);max-height:92svh;overflow:auto;overscroll-behavior:contain;
+  padding:0;border:0;border-radius:1.55em;
+  color:var(--ink);background:linear-gradient(165deg,#fbfdff,#e1f0ff);
+  box-shadow:0 22px 72px -16px #112d5a73;
+}
+.game-dialog::backdrop {background:#102e524f}
+/* Avoid a rounded scrolling layer during the first fade on roomy screens. */
+@media(min-height:30em) and (min-width:22em) {
+  .game-dialog[data-kind=exit] {overflow:visible}
+}
+.game-dialog[open] {animation:game-in .23s var(--ease)}
+@supports (transition-behavior:allow-discrete) {
+  .game-dialog,.game-dialog::backdrop {
+    opacity:0;
+    transition:opacity .15s ease,display .15s allow-discrete,overlay .15s allow-discrete;
+  }
+  .game-dialog[open],.game-dialog[open]::backdrop {opacity:1}
+  .game-dialog[open] {animation:none}
+  .game-dialog .decision {animation:game-in .23s var(--ease)}
+  @starting-style {
+    .game-dialog[open],.game-dialog[open]::backdrop {opacity:0}
+  }
+}
+.decision {display:flex;flex-direction:column;text-align:center;gap:.55em;padding:1.55em}
+.decision h2 {position:static;font-size:1.62em;letter-spacing:-.04em;line-height:1.2}
+.decision p {color:#425e80;font-size:1em;font-weight:650;margin-bottom:.8em;text-wrap:balance}
+.decision button {min-height:2.95em;background:#fff;color:#244975;border-radius:1em;transition:background-color .2s,scale .2s var(--ease)}
+.decision button:hover {background:#d1e6ff}
+.decision .confirm {color:#0b4338;background:linear-gradient(#6be8ad,#45d993);box-shadow:0 6px 14px -8px #0b8a5e}
+.decision .confirm:hover {filter:brightness(1.05)}
+.decision .inspect {background:none}
+.promote {display:flex;gap:.2em;margin:.7em 0}
+.promote button {flex:1;min-width:0;aspect-ratio:1}
+.promote img {width:95%}
+.promote button img {transition:transform .2s var(--ease)}
+.promote button:is(:hover,:focus-visible) img {transform:translateY(-6%)}
+.promote:empty,.decision p:empty {display:none}
+.game-dialog {pointer-events:auto}
+.game-dialog:not([data-kind=exit]) .audio {display:none}
+.game-dialog .audio {position:static;margin:0 auto 1em;width:2.6em;height:2.6em;color:#2c5485}
+.game-dialog .audio:is(:hover,[aria-pressed=true]) {color:white}
+.decision button:active {scale:.97}
+.decision button:focus-visible {outline-offset:2px;outline-color:#2455ae}
+.decision .resign {background:none;color:#ad2a42}
+[data-kind=exit] .confirm {background:#ffdedf;color:#922038;box-shadow:none}
+
+/* The score panel turns into the sunset scene without moving the board. */
+.show-loss {
+  background:#fff;color:#194b92;min-height:2.65em;padding:0 .85em;
+  font-size:.9em;border-radius:.85em;box-shadow:0 2px 0 #b4ceed;
+  transition:color .18s,background-color .18s;
+}
+.show-loss:is(:hover,:focus-visible) {background:#244975;color:white}
+.loss-panel {
+  position:absolute;inset:0 0 0 auto;width:var(--panel);container-type:size;
+  display:flex;flex-direction:column;align-items:stretch;overflow:clip;
+  font-size:clamp(14px,min(1.24vw,2.22svh),21px);text-align:center;
+  color:var(--ink);background:linear-gradient(#f6fbff 53%,#d9ebff);
+  pointer-events:auto;isolation:isolate;z-index:1;
+  transition:opacity .26s ease-out,transform .42s var(--ease),display .26s allow-discrete;
+}
+.loss-panel[inert] {
+  pointer-events:none;display:none;opacity:0;transform:translateX(7%);
+  transition-duration:.18s,.22s,.18s;
+}
+@starting-style {
+  .loss-panel:not([inert]) {opacity:0;transform:translateX(20%)}
+}
+.loss-panel h2 {
+  font-size:10.4cqw;letter-spacing:-.04em;font-weight:800;line-height:1.17;
+  margin:2.4cqh 0 0;
+}
+.loss-panel h2 span {
+  display:inline-block;white-space:pre;transform-origin:50% 100%;
+  animation:unfold .48s var(--ease) calc(.14s + var(--lag)) backwards;
+}
+@keyframes unfold {
+  from {opacity:0;transform:translate(8%,75%) rotate(11deg) scaleY(.56)}
+  65% {opacity:1;transform:translateY(-6%) scaleY(1.06)}
+}
+.last-stand {
+  flex:0 1 54%;min-height:0;position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(#152d63,#5867b2 39%,#efa3a6 69%,#ffdaab 78%);
+}
+.sunset {
+  position:absolute;left:50%;bottom:7%;height:min(66%,65cqw);aspect-ratio:1;
+  translate:-50% 0;border-radius:50%;background:linear-gradient(#fff6d5,#ffcd99);
+  box-shadow:0 0 4em 1.3em #ffc59755;
+  animation:sundown .94s var(--ease);
+}
+.sunset::before,.sunset::after {
+  content:"";position:absolute;inset:13% -28%;border-radius:50%;rotate:-25deg;
+  border:1px solid #fffb;opacity:.54;
+}
+.sunset::after {inset:16% -38%;opacity:.28;rotate:-32deg}
+@keyframes sundown {from{opacity:.24;transform:translateY(-27%) scale(.84)}}
+.horizon {
+  position:absolute;inset:27% -6% 0;
+  background:url('../assets/menu/foothills.svg') center 71% / 100% 41% no-repeat,
+    url('../assets/menu/range.svg') center 64% / 100% 75% no-repeat;
+  animation:mountain-in .75s var(--ease);
+}
+@keyframes mountain-in {from{transform:translateY(9%) scale(1.14)}}
+.horizon::before {
+  content:"";position:absolute;left:14%;top:-8%;width:3px;height:3px;
+  border-radius:50%;background:#fff;
+  box-shadow:7cqw -4cqh #fff9,28cqw -6cqh #fffc,65cqw -3cqh #fff,69cqw 5cqh #fffa,18cqw 6cqh #fff,
+    50cqw 1cqh #fff,37cqw -1cqh #fffa,75cqw -7cqh #fff,13cqw 1cqh #ffe6c4;
+}
+.horizon::after {
+  content:"";position:absolute;inset:68% 0 0;
+  background:linear-gradient(#e8f3ff38,#f6fbff 75%),
+    url('../assets/chess/board.webp') center top / 140cqw 41cqw;
+  transform-origin:top;transform:perspective(58cqw) rotateX(47deg) scaleY(1.25);
+}
+.fallen {
+  position:absolute;height:min(52%,55cqw);aspect-ratio:1;bottom:13%;left:50%;
+  translate:-50% 0;
+}
+.fallen img {
+  position:absolute;inset:0;width:100%;transform-origin:81% 92%;
+  transform:translateX(-68%) rotate(84deg);animation:topple .71s .17s backwards;
+  transition:transform .48s cubic-bezier(.34,0,.24,1.14);
+}
+.fallen::before {
+  content:"";position:absolute;inset:83% -12% -1%;border-radius:50%;
+  background:radial-gradient(ellipse,#26447795,transparent 70%);
+  animation:king-shadow .71s .17s backwards;
+}
+.last-stand::before,.last-stand::after {
+  content:"";position:absolute;top:25%;left:18%;background:#fff;
+  width:5cqw;aspect-ratio:1;
+  clip-path:polygon(50% 0,60% 37%,100% 50%,60% 61%,50% 100%,39% 61%,0 50%,39% 37%);
+  animation:twilight .86s var(--ease) .19s backwards;
+}
+.last-stand::after {left:78%;top:16%;width:7cqw;animation-delay:.35s}
+@keyframes twilight {
+  from{opacity:0;transform:rotate(-110deg) scale(.25)}
+  46%{transform:rotate(15deg) scale(1.36)}
+}
+.loss-actions {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em .66em;
+  margin:clamp(1em,5cqh,3em) 6cqw auto;padding-bottom:1.45em;
+  font-size:clamp(13px,5.3cqw,20px);
+}
+.loss-actions .to-menu:has(+ [hidden]) {grid-column:1/-1}
+.loss-actions button:focus-visible {outline:3px solid #2455ae;outline-offset:4px}
+@keyframes topple {
+  0% {transform:translateX(-44%) rotate(-4deg);animation-timing-function:cubic-bezier(.5,0,.84,.43)}
+  64% {transform:translateX(-68%) rotate(86deg);animation-timing-function:ease-out}
+  80% {transform:translateX(-68%) rotate(76deg);animation-timing-function:ease-in}
+}
+@keyframes king-shadow {
+  0% {transform:translateX(-34%) scaleX(.66)}
+  64% {transform:scaleX(1.06)}
+}
+.loss-actions button {
+  position:relative;isolation:isolate;min-height:3.15em;gap:.52em;
+  font-weight:800;letter-spacing:-.025em;background:none;box-shadow:none;
+  color:#224570;border-radius:1em;animation:deal-choice .42s var(--ease) .24s backwards;
+}
+.loss-actions button svg {
+  display:block;width:1.33em;fill:none;stroke:currentColor;stroke-width:2.15;
+  stroke-linecap:round;stroke-linejoin:round;
+  transition:transform .4s var(--ease),translate .24s var(--ease);
+}
+.loss-actions .rematch {
+  grid-column:1/-1;font-size:1.22em;min-height:2.95em;animation-delay:.17s;
+  color:#083d36;border-radius:.88em;
+}
+.loss-actions button::before {
+  content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;
+  background:#fff;box-shadow:0 3px 0 #bfd5ec,0 6px 12px -6px #29518b40;
+  transition:transform .24s var(--ease),box-shadow .2s,background-color .2s;
+}
+.loss-actions .rematch::before {
+  background:linear-gradient(170deg,#83f3bf,#43dc98 74%);
+  box-shadow:inset 0 2px 1px #ffffff87,0 4px 0 #20ae77,0 9px 16px -6px #12846159;
+}
+.loss-actions button > * {transition:translate .24s var(--ease)}
+.loss-actions .rematch::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(115deg,transparent 42%,#fff6 49%,transparent 56%) 100% / 260% 100%;
+}
+@keyframes deal-choice {from{opacity:0;transform:translateY(.42em)}}
+@keyframes rematch-light {to{background-position:0%}}
+@media(hover:hover) {
+  .loss-actions button:hover::before {transform:translateY(-2px);background-color:#f7fcff}
+  .loss-actions button:hover > * {translate:0 -2px}
+  .loss-actions .rematch:hover::after {animation:rematch-light .62s ease-out}
+  .loss-actions .rematch:hover svg {transform:rotate(-180deg)}
+  .loss-actions .to-menu:hover svg {transform:translateY(-2px) rotate(-10deg)}
+  .loss-actions .history:hover svg {transform:rotate(90deg)}
+}
+.loss-actions button:active::before {
+  transform:translateY(3px);box-shadow:inset 0 2px 4px #14366626;transition-duration:.1s;
+}
+.loss-actions button:active > * {translate:0 3px;transition-duration:.1s}
+@media(hover:hover) {
+  .loss-panel:has(.rematch:hover) .fallen img.settled {
+    transform:translateX(0) rotate(0deg);
+    transition-timing-function:cubic-bezier(.25,.94,.26,1.19);
+  }
+}
+@container (max-height:480px) {
+  .loss-panel h2 {font-size:min(9.2cqw,7.4cqh);margin-top:1.8cqh}
+  .loss-actions {margin-top:4cqh;gap:.7em;font-size:clamp(13px,4.7cqw,16px);padding-bottom:1em}
+  .loss-actions button {min-height:44px}
+  .loss-actions .rematch {min-height:48px}
+}
+@container (max-height:310px) and (min-width:265px) {
+  .last-stand {position:absolute;inset:0 55% 0 0;mask-image:linear-gradient(to right,#000 73%,transparent)}
+  .fallen {height:40%;left:44%}
+  .loss-panel h2 {margin: auto 0 0 39%;font-size:min(6.7cqw,12cqh)}
+  .loss-actions {margin:1em 3% auto 42%;display:flex;flex-wrap:wrap;gap:.64em;padding:0}
+  .loss-actions .rematch {width:100%}
+  .loss-actions button {flex:auto}
+  .loss-actions button svg {display:none}
+}
+@container (max-height:160px) {
+  .loss-panel h2 {font-size:1.15em}
+  .loss-actions {margin-top:.5em;gap:.48em}
+  .loss-actions .rematch {min-height:40px}
+  .loss-actions button {min-height:38px}
+}
+@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+  .pieces:has(.dropping) {clip-path:inset(0 -5% -5%)}
+  .loss-panel {
+    position:relative;inset:auto;grid-area:2/1;align-self:stretch;
+    width:min(92vw,560px);margin:.85em 0 5em;font-size:var(--control);
+    border-radius:1.25em;box-shadow:0 3px 0 #b1cbe6,0 10px 24px -14px #1b396280;
+  }
+  .scores:has(+ .loss-panel:not([inert])) :is(.moves,.player) {opacity:0}
+  .scores :is(.moves,.player) {transition:opacity .18s}
+}
+
+
+.guide {position:absolute;z-index:2;inset:0;width:100%;pointer-events:none;stroke:#1455b5;stroke-width:10;stroke-linecap:round;stroke-linejoin:round;fill:none;filter:drop-shadow(0 2px 1px #ffffffba)}
+.guide .trail {stroke-dasharray:1;animation:draw-line .36s var(--ease) backwards}
+.guide .tip {animation:arrow-tip .19s ease-out .18s backwards;transform-box:fill-box;transform-origin:center}
+@keyframes draw-line {from{stroke-dashoffset:1}}
+@keyframes arrow-tip {from{opacity:0;scale:.5}}
+.squares .recommended {background-color:#6ceebaad;box-shadow:inset 0 0 0 .42cqw #13765f}
+.squares .legal,.squares .take {background-position:center;background-repeat:no-repeat;animation:spots .21s var(--ease)}
+.squares .legal[data-wall=build] {
+  background-image:url('../assets/chess/white-brick.webp');
+  background-size:49%;animation-name:brick-spots;
+}
+.squares[data-side=b] .legal[data-wall=build] {
+  background-image:url('../assets/chess/black-brick.webp');
+}
+.squares .legal[data-wall=remove] {background:#ff976969;box-shadow:inset 0 0 0 .4cqw #b14428}
+.squares .legal[data-wall=step] {background:#66ecc3a8;box-shadow:inset 0 0 0 .4cqw #158274}
+@keyframes brick-spots {from{background-size:18%}to{background-size:49%}}
+@keyframes spots {from{background-size:52% 52%}to{background-size:100% 100%}}
+@media(max-height:555px),(max-width:940px) {
+  .scores {gap:1em;padding:1em;font-size:14px}
+  .seat {gap:.35em}
+  .identity strong {font-size:1.1em}
+  .taken {height:1.3em}
+}
+@media(max-height:440px) {
+  .scores {gap:.45em;padding:.55em .8em}
+  .seat {gap:.2em}
+  .taken {height:1em}
+  .columns {padding-bottom:.24em}
+  .moves {gap:.16em}
+  .duel-tools button {height:4.4em}
+}
+@media(max-width:940px) {
+  .duel-tools {
+    left:8px;top:10px;right:auto;bottom:10px;width:48px;
+    grid-template-columns:1fr;gap:9px;font-size:16px;
+  }
+  .duel-tools button,.duel-tools .best {grid-column:auto;height:clamp(36px,15svh,48px);font-size:14px}
+  .duel-tools button span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .advice {font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+}
+@media(min-width:520px) and (max-width:940px) and (orientation:landscape) {
+  .duel-tools {width:clamp(46px,100vw - var(--panel) - var(--board) - 32px,216px);container-type:inline-size}
+  @container (min-width:145px) {
+    .duel-tools button,.duel-tools .best {
+      flex-direction:row;height:clamp(38px,13svh,54px);gap:.52em;
+      justify-content:start;padding-left:6cqw;font-size:clamp(12px,7.8cqw,15px);
+    }
+    .duel-tools button span {position:static;clip-path:none;width:auto;height:auto}
+  }
+  @container (max-width:110px) {
+    .duel-tools .advice:not(:empty) {
+      position:fixed;top:8px;left:50%;translate:-50% 0;background:var(--ink);
+      color:white;border-radius:.75em;padding:.5em .9em;z-index:3;pointer-events:none;
+    }
+  }
+}
+@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+  .in-game .game-setup:not(.editing) {grid-template-rows:max-content minmax(13.5em,1fr);overflow:clip}
+  .scores {
+    position:static;grid-area:2/1;width:min(92vw,560px);margin-top:.7em;
+    align-self:stretch;min-height:0;
+    padding:0;gap:.6em;font-size:var(--control);
+  }
+  .seat {grid-template-columns:1fr;gap:.25em .5em}
+  .opponent {position:absolute;top:calc(6px + env(safe-area-inset-top));left:50%;translate:-50% 0;width:min(92vw,560px)}
+  .identity {grid-area:1/1;display:flex;gap:.42em}
+  .identity svg {width:1.65em}
+  .identity strong {font-size:1em}
+  .identity .rival-level {font-size:.81em;line-height:1.08}
+  .opponent .identity {min-width:0}
+  .opponent .identity strong {white-space:nowrap}
+  .player .identity {justify-content:start;gap:.74em}
+  .taken {grid-area:2/1;height:1.2em;min-width:0;padding-left:.3em}
+  .taken img {width:1.3em;margin-left:-.3em}
+  .player {order:-1}
+  .duel-tools {
+    position:static;grid-area:2/1;align-self:end;width:min(92vw,560px);
+    grid-template-columns:repeat(5,1fr);gap:.5em;font-size:var(--control);
+    margin-bottom:.8em;
+  }
+  .duel-tools button,.duel-tools .best {height:3.22em;font-size:1em}
+  .moves {padding-bottom:4.65em;gap:.28em}
+  .columns {padding-bottom:.33em}
+  .scoresheet b {padding-block:.15em}
+  .lobby.in-game:has(.game-room) .match {visibility:hidden;transition:opacity .16s,visibility 0s .16s}
+  .advice:not(:empty) {
+    position:absolute;pointer-events:none;clip-path:none;width:auto;height:auto;bottom:5em;left:50%;translate:-50% 0;
+    padding:.45em .9em;background:var(--ink);color:white;border-radius:.7em;white-space:nowrap;
+  }
+}
+@media(max-width:440px) {
+  .opponent .identity {display:grid;grid-template-columns:auto 1fr;gap:0 .45em;line-height:1.1}
+  .identity svg {width:2em}
+  .opponent .taken {height:1.05em}
+  .opponent {top:calc(4px + env(safe-area-inset-top))}
+}
+@media(max-height:500px) and (max-width:519px) {
+  .in-game .game-setup:not(.editing) {overflow-y:auto}
+}
+
+
+/* Keep the rank fixed to the square while the bird bows and lands. */
+.squares .bird-square::before {top:auto;bottom:5%}
+.chessman[data-level]::after,.soldier .rookie {
+  content:"";position:absolute;top:3%;left:2%;width:25%;height:35%;
+  background:center top / contain no-repeat var(--rank);
+  filter:drop-shadow(0 1px 0 #ffffff90);
+}
+.soldier .rookie {pointer-events:none;z-index:1}
+.chessman[data-level="1"],.soldier .rookie {--rank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 45'%3E%3Cpath fill='%236edbf9' d='M2 10L16 2L30 10V19L16 12L2 19Z' stroke='%23122644' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.chessman[data-level="2"] {--rank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 45'%3E%3Cpath fill='%2366f1aa' d='M2 10L16 2L30 10V19L16 12L2 19ZM2 22L16 14L30 22V31L16 24L2 31Z' stroke='%23122644' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.chessman[data-level="3"] {--rank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 45'%3E%3Cpath fill='%23ffcf50' d='M2 10L16 2L30 10V19L16 12L2 19ZM2 22L16 14L30 22V31L16 24L2 31ZM2 34L16 26L30 34V43L16 36L2 43Z' stroke='%23122644' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.chessman.resting::before {
+  content:attr(data-cooldown);display:grid;place-items:center;
+  inset:2% 2% auto auto;width:27%;height:27%;border-radius:50%;z-index:2;
+  font-size:clamp(9px,1.93cqw,25px);font-weight:800;line-height:1;color:white;
+  font-variant-numeric:tabular-nums;
+  background:radial-gradient(circle closest-side,#203953 79%,transparent 82%),
+    conic-gradient(#ffcc46 var(--charge),#66809d 0);
+  box-shadow:0 0 0 .15cqw #172d45;
+}
+@property --wobble {syntax:"<angle>";inherits:true;initial-value:0deg}
+.chessman[data-egg] {color:#322c37;animation:egg-stir 2.8s ease-in-out infinite}
+.chessman[data-egg]:is([data-egg="1"],[data-egg="2"]) {animation-duration:1.45s}
+@keyframes egg-stir {
+  0%,67%,100% {--wobble:0deg}
+  73% {--wobble:-6deg}
+  79% {--wobble:5deg}
+  85% {--wobble:-3deg}
+  92% {--wobble:1.5deg}
+}
+.chessman[data-egg]::after {
+  content:attr(data-egg);position:absolute;right:2%;top:2%;z-index:2;
+  width:26%;aspect-ratio:1;display:grid;place-items:center;
+  border-radius:50%;background:#233b60;color:#fff;font-size:clamp(9px,1.95cqw,25px);
+  font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 0 0 .16cqw #fff;
+}
+.chessman[data-kind="bE"] {color:#fff5d9}
+.chessman[data-egg] img,.chessman .fractures {
+  transform-origin:50% 84%;rotate:var(--wobble);transition:none;
+}
+.fractures,.shell-chip img {position:absolute;inset:3%;width:94%;height:94%}
+.fractures {
+  z-index:1;fill:none;stroke:currentColor;stroke-width:3.4;
+  stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1 1;
+}
+.fractures path+path {stroke-width:2.35}
+.landing:is(.shell-chip,.plume) {opacity:1;box-shadow:none;z-index:5}
+.chessman.fusing::before {display:none}
+.plume svg {position:absolute;width:15%;height:28%;left:42.5%;top:36%;overflow:visible}
+.squares .legal[data-bird=lay] {
+  background-image:url('../assets/chess/white-egg.webp');background-size:46%;
+  animation:egg-target .24s var(--ease);
+}
+.squares[data-side=b] .legal[data-bird=lay] {background-image:url('../assets/chess/black-egg.webp')}
+.squares .legal[data-bird=merge] {
+  background:#83f7c2aa;box-shadow:inset 0 0 0 .46cqw #138667;
+  animation:merge-target .35s ease-out;
+}
+@keyframes egg-target {from{background-size:18%}}
+@keyframes merge-target {from{box-shadow:inset 0 0 0 1.35cqw #baffd9}}
+
+
+.chessman.falling {z-index:6}
+.chessman.falling img {transform-origin:50% 91%}
+.chessman.falling::before {animation:brick-shadow .86s ease-out}
+@keyframes brick-shadow {
+  from {opacity:0;scale:.12} 47%,81%,100% {opacity:1;scale:1}
+  68% {opacity:.5;scale:.55} 90% {opacity:.7;scale:.8}
+}
+.landing:is(.puff,.spark) {box-shadow:none;z-index:8}
+.landing:is(.puff,.spark)::after {
+  content:"";position:absolute;inset:38%;background:currentColor;
+  border-radius:50%;box-shadow:0 .2cqw .3cqw #26356630;
+}
+.landing.spark::after {
+  inset:34%;border-radius:0;
+  clip-path:polygon(50% 0,61% 36%,96% 50%,61% 62%,50% 100%,39% 62%,4% 50%,39% 36%);
+}
+
+.landing.joker-field {
+  opacity:1;border-radius:1.2cqw;
+  background:#9451ff1f;box-shadow:inset 0 0 0 .35cqw #8754dfaa,inset 0 0 2.2cqw #9959f734;
+}
+.landing.copy-gem {opacity:1;box-shadow:none;z-index:3}
+.copy-gem::before {
+  content:"";position:absolute;right:5%;top:6%;width:15%;height:15%;
+  background:#ab60ff;box-shadow:0 0 0 .23cqw #fff,0 0 0 .44cqw #582a98;
+  transform:rotate(45deg);border-radius:20%;
+}
+.landing.viking-ring {
+  height:4.8%;margin-top:8%;box-shadow:inset 0 0 0 .5cqw #fff3b1,0 0 .6cqw #ffb726;
+}
+.squares .leap:not(.take) {background-image:radial-gradient(circle,#ffda65 0 12%,#975019 13% 16%,transparent 17%)}
+.squares .leap.take {box-shadow:inset 0 0 0 .38cqw #fabb3d}
+
+.landing.footprint {box-shadow:none;pointer-events:none;z-index:1}
+.footprint::before,.footprint::after {
+  content:"";position:absolute;left:41%;top:32%;width:18%;height:21%;
+  border-radius:60% 60% 35% 35%;background:#1c706f;box-shadow:0 0 0 .17cqw #d3ffef;
+}
+.footprint::after {left:43%;width:14%;top:57%;height:10%;border-radius:30% 30% 60% 60%}
+
+/* Ice and legal counter-captures. Markers stay within their board layer. */
+.landing:is(.ice-shell,.ice-arrow,.ice-target) {
+  box-shadow:none;border-radius:0;opacity:1;pointer-events:none;z-index:2;
+}
+.landing.ice-shell {background:center/98% no-repeat url('../assets/chess/ice-shell.svg')}
+.landing.ice-target {
+  background:center/100% no-repeat url('../assets/chess/ice-target.svg');
+  filter:drop-shadow(0 .14cqw .13cqw #66203b80);
+}
+.landing.ice-arrow {z-index:3}
+.ice-arrow::before {
+  content:"";position:absolute;width:31%;height:31%;top:34.5%;left:calc(34.5% + var(--reach));
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 10H13V3L30 16 13 29V22H3Z' stroke='%23972039' stroke-width='3' stroke-linejoin='round' fill='%23ff394c'/%3E%3Cpath d='M4 10H13V4L29 16 13 28V22H4Z' stroke='white' stroke-width='2.5' stroke-linejoin='round' fill='%23ff394c'/%3E%3C/svg%3E");
+  filter:drop-shadow(0 .15cqw .18cqw #6e1827ad);
+}
+.squares .legal.ice-risk {
+  background-image:radial-gradient(circle,#ff394c 0 13%,white 14% 17%,#b42b3b 18% 20%,transparent 21%);
+}
+/* Torpedo targeting, launch and stun. Effects never intercept the board. */
+.squares .legal[data-launch] {
+  background-image:radial-gradient(circle,#ffcc51 0 12%,#8f411b 13% 16%,transparent 17%);
+}
+.landing.blast-preview {
+  opacity:1;border-radius:.95cqw;background:#ffb83525;
+  box-shadow:inset 0 0 0 .32cqw #ec811ec4,inset 0 0 2cqw #ffcb4c55;
+  animation:blast-aim .18s var(--ease) backwards;
+}
+@keyframes blast-aim {from{opacity:0;scale:.8}}
+.landing.torpedo-trail {box-shadow:none;z-index:2}
+.torpedo-trail::before,.torpedo-trail::after {
+  content:"";position:absolute;top:50%;height:var(--run);left:30%;width:40%;
+  background:linear-gradient(transparent,#ff7238 36%,#ffd136 80%,#fff7d6);
+  clip-path:polygon(50% 0,68% 45%,83% 28%,100% 100%,0 100%,20% 38%,32% 52%);
+}
+.torpedo-trail::after {width:20%;left:40%;background:linear-gradient(transparent 25%,#ffef87 62%,white)}
+.landing.torpedo-wave {
+  z-index:3;background:radial-gradient(circle,#fff4bb00 41%,#ffb72777 62%,#ffdb5966 70%);
+  box-shadow:inset 0 0 0 .25cqw #fff6c4,0 0 .4cqw #ffb529;
+}
+.landing:is(.stun-halo,.stun-fading) {
+  opacity:1;z-index:7;box-shadow:none;transform-origin:50% 8%;
+  --orbit-center:8%;
+}
+:is(.stun-halo,.stun-fading).top-edge {--orbit-center:16%}
+:is(.stun-halo,.stun-fading) .orbit {
+  position:absolute;left:15%;top:var(--orbit-center);width:70%;height:18%;
+  translate:0 -50%;rotate:-6deg;border-radius:50%;
+  border:clamp(1px,.22cqw,3px) solid #fff3a9;border-top-color:#fff5b54d;
+  filter:drop-shadow(0 1px 0 #76381191);
+}
+:is(.stun-halo,.stun-fading) svg {
+  position:absolute;top:var(--orbit-center);left:50%;translate:-50% -50%;
+  width:26%;height:26%;overflow:visible;
+  fill:#ffdb35;stroke:#683806;stroke-width:2.4;stroke-linejoin:round;
+  filter:drop-shadow(0 1px 0 #fff6c0);
+}
+:is(.stun-halo,.stun-fading) svg:nth-child(3) {fill:#fff082}
+
+.squares .legal.relay-target {background-image:radial-gradient(circle,#f4fffc 0 7%,#087e76 8% 15%,#77ffcf 16% 20%,transparent 21%)}
+.squares .take.relay-target {background-image:radial-gradient(circle,transparent 56%,#087e76 57% 62%,#65ffca 63% 66%,transparent 67%)}
+.squares .relay-source {box-shadow:inset 0 0 0 .48cqw #119487;background-color:#7ff6c688}
+.relay-path,.relay-hint,.relay-trace {position:absolute;inset:0;pointer-events:none;width:100%;height:100%;fill:none;stroke:#0c8b7d;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.relay-path polyline,.relay-hint polyline,.relay-trace polyline {stroke-dasharray:1;animation:relay-line .26s var(--ease) backwards}
+@keyframes relay-line {from {stroke-dashoffset:1}}
+.landing.relay-ring {z-index:3;box-shadow:inset 0 0 0 .44cqw #b4ffed,0 0 0 .26cqw #14ae96,0 0 2cqw #70fbe4}
+.local-game .identity svg,.local-game .rival-level {display:none}
+.local-game .seat .identity {display:flex;align-items:center;justify-content:flex-start;gap:.48em;flex-wrap:wrap}
+.local-game .seat .identity strong {font-size:1.03em}
+.local-game .seat .identity strong::before {content:'';display:inline-block;width:.71em;height:.71em;vertical-align:.02em;margin-right:.4em;border-radius:50%;background:#263850;box-shadow:0 0 0 .1em #192d48}
+.local-game .player .identity strong::before {background:#fff}
+.local-game .player .turn {flex-basis:100%;font-size:.86em}
+.local-game .seat time {order:0;margin-left:auto;background:#dce9f9;border-radius:.64em;padding:.25em .58em;font-size:1.18em;font-weight:800;transition:background .24s,color .24s}
+.local-game .seat strong {order:-1}
+.local-game .seat.on-move time {background:#183658;color:#fff;animation:tick-in .32s var(--pop)}
+.local-game .seat.on-move time.low {background:#c24139}
+@keyframes tick-in {from {scale:.88}}
+@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+  .local-game .duel-tools {grid-template-columns:repeat(4,1fr)}
+  .local-game .seat time {font-size:1.06em}
+  .local-game .player .turn {flex-basis:auto;order:-1}
+}
+
+.game-dialog[data-kind=action] .promote button {aspect-ratio:auto}
+.game-dialog[data-kind=action] .promote {margin:.4em 0 0}
+
+.chessman.jelly img {transform-origin:50% 83%}
+.landing.jelly-bead {box-shadow:none;z-index:4}
+.jelly-bead::before {content:"";position:absolute;inset:42%;background:radial-gradient(ellipse at 35% 30%,white 10%,currentColor 30% 58%,#246290 90%);box-shadow:0 0 0 .2cqw #19345e;border-radius:60% 46% 58% 52%}
+
+/* The gold rim marks the next piece to return. */
+.mezhnik .meals {
+  position:absolute;z-index:1;top:1%;right:1%;height:33%;display:flex;align-items:center;
+  color:white;font-size:1.36cqw;font-weight:800;text-shadow:0 .1em .22em #20132b;
+  transform-origin:80% 80%;
+}
+.meals i {
+  width:3.46cqw;aspect-ratio:1;border-radius:50%;background:#f7eeff center/96% no-repeat;
+  box-shadow:0 0 0 .19cqw #633584,0 .22cqw .4cqw #23104e70;
+}
+.meals i+i {margin-left:-.87cqw}
+.meals i:last-child {
+  width:3.94cqw;background-color:#fff7cd;
+  box-shadow:0 0 0 .19cqw #ffbf46,0 0 0 .34cqw #4e2868,0 .3cqw .55cqw #311e5a66;
+}
+.squares .take[data-meal=eat] {
+  background-image:radial-gradient(circle,transparent 55%,#673695 56% 61%,#dfadff 62% 65%,transparent 66%);
+}
+
+/* The ring identifies the crossed piece. Dots beyond it are landing squares. */
+.squares [data-crossed],.squares [data-pass] {--pass-ink:#087966;--pass-light:#91ffdf}
+.squares [data-crossed=capture],.squares [data-pass=capture] {--pass-ink:#b04421;--pass-light:#ffd67c}
+.squares button[data-crossed] {
+  background-image:radial-gradient(circle,transparent 57%,var(--pass-ink) 58% 63%,var(--pass-light) 64% 67%,transparent 68%);
+}
+.squares :is(.legal,.take)[data-pass] {
+  background-image:radial-gradient(circle,var(--pass-light) 0 11%,var(--pass-ink) 12% 17%,transparent 18%);
+}
+.landing.pass-streak {box-shadow:none;z-index:6}
+.pass-streak::before {
+  content:"";position:absolute;inset:48% -18%;border-radius:100%;
+  background:white;box-shadow:0 0 .35cqw .22cqw currentColor;
+}
+.landing.pass-ring {z-index:4;box-shadow:inset 0 0 0 .32cqw white,0 0 0 .24cqw currentColor,0 0 1.1cqw currentColor}
+.move-warning {
+  padding:9px 12px;border-radius:13px;background:#fff0cc;color:#683509;
+  font-size:.91em;line-height:1.35;font-weight:740;pointer-events:none;
+  box-shadow:0 2px 6px #112c4b20;
+}
+.past-position:not([hidden]) {
+  display:flex;align-items:center;justify-content:space-between;gap:.4em;
+  font-weight:800;background:#ffedc6;color:#693b08;border-radius:14px;
+  padding-left:12px;font-size:.9em;
+}
+.past-position button {
+  min-height:42px;flex:none;padding:0 12px;background:#16395e;color:white;border-radius:13px;
+}
+.past-position button:hover {background:#22538a}
+.in-game .in-past .scoresheet b[aria-current] {background:#ffd382;color:#573202}
+.in-game .in-past .taken {visibility:hidden}
+.scoresheet b[role=button]:is(:hover,:focus-visible) {background:#d4e7ff;outline:2px solid #79a9e6;outline-offset:-2px}

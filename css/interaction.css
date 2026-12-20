@@ -1,0 +1,330 @@
+/* Lessons. The subject, mode and chapter belong to the board header.
+   Transport controls stay in reach as the text changes. */
+.lesson-top {display:contents}
+.learning :is(.piece-guide,.pass-course) {
+  --action:clamp(52px,7.25dvh,66px);
+  --tap:clamp(46px,6dvh,54px);
+  --lift:0 3px #b4ceed,0 7px 14px -7px #143f7540;
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  gap:clamp(13px,2.6dvh,28px);
+}
+.learning .course-head button {width:var(--tap);height:var(--tap);border-radius:15px}
+.learning .pass-modes button {
+  height:var(--tap);font-size:clamp(15px,1.15vw,19px);min-width:0;gap:.36em;padding-inline:2px
+}
+.learning .pass-modes::before {transition:translate .38s var(--ease-out)}
+.learning .pass-modes button svg {flex:none;width:1.55em;height:1.55em;overflow:visible}
+.pass-modes .clapper {transform-origin:3px 8px}
+.pass-modes .tap-hand,.pass-modes .tap-rays {transform-origin:9px 7px}
+.learning:not(.quiet-lessons) .pass-modes :is([aria-pressed=true],:focus-visible) .clapper {animation:lesson-clap .6s var(--ease-out)}
+.learning:not(.quiet-lessons) .pass-modes :is([aria-pressed=true],:focus-visible) .tap-hand {animation:lesson-tap .58s var(--ease-out)}
+.learning:not(.quiet-lessons) .pass-modes :is([aria-pressed=true],:focus-visible) .tap-rays {animation:lesson-spark .61s var(--ease-out)}
+@keyframes lesson-clap {32%{rotate:-23deg}56%{rotate:0deg}73%{rotate:-9deg}}
+@keyframes lesson-tap {32%{translate:2px 3px;rotate:9deg}54%{translate:-1px -1px;scale:.87}80%{scale:1.06}}
+@keyframes lesson-spark {0%,40%{opacity:0;scale:.45}74%{opacity:1;scale:1.28}}
+.learning .guide-topic {grid-template-columns:var(--action) 1fr var(--action)}
+.learning .guide-topic button {width:var(--action);height:var(--action);box-shadow:var(--lift)}
+.learning .guide-topic h4 {font-size:clamp(16px,1.3vw,21px);line-height:1.18}
+.learning .guide-try {margin:0;justify-content:center}
+.learning :is(.film-transport,.guide-actions,.course-actions) {
+  gap:clamp(8px,1vw,14px);font-size:clamp(16px,1.2vw,20px);margin-top:auto
+}
+.learning :is(.film-transport,.guide-actions,.course-actions) button {
+  min-width:var(--action);height:var(--action);border-radius:16px;
+}
+.learning :is(.film-prev,.film-next,.task-prev,.task-next,.guide-reset) {width:calc(var(--action) * 1.16)}
+.learning .course-actions:has(.course-go[hidden]) button:not([hidden]) {width:auto}
+.learning .course-actions:has(.course-go[hidden]) .task-prev::after {content:"Назад"}
+.learning .course-actions:has(.course-go[hidden]) .task-next::before {content:"Дальше"}
+.learning .film-controls {margin-top:auto;display:grid;grid-template-columns:1fr;gap:6px;align-items:center}
+.learning .film-track {grid-area:1/1;margin:0;height:40px}
+.learning .film-track input {inset:0;width:100%;height:100%;margin:0}
+.learning .film-transport {grid-area:2/1/3/-1}
+.learning .film-play span {display:block}
+.learning .pass-picker {position:relative;display:grid;grid-template-columns:100%;gap:0;align-items:center}
+.learning .pass-picker .open-steps {
+  grid-area:1/1;display:grid;grid-template-columns:38px 1fr 22px;
+  width:100%;min-height:76px;gap:0 12px;text-align:left;border-radius:16px;
+  padding:12px 15px;background:#fff;box-shadow:var(--lift)
+}
+.learning .open-steps .course-count {display:block;align-self:start;color:#285eaa;font-size:14px;line-height:18px}
+.learning .pass-picker .open-steps svg:first-child {
+  width:38px;padding:7px;border-radius:11px;stroke:#185dac;stroke-width:2.45;background:#e3f0ff
+}
+.learning .pass-picker .open-steps.solved svg:first-child {background:#abf6d4;stroke:#11604a}
+.learning .pass-picker .open-steps svg:last-child {width:21px;stroke:#356298;stroke-width:2.6}
+.learning .pass-picker .open-steps[aria-expanded=true] svg:last-child {rotate:180deg}
+.learning .pass-picker h3 {
+  grid-area:1/1;position:relative;pointer-events:none;margin:21px 45px 0 65px;line-height:1.15;
+  font-size:clamp(17px,1.31vw,22px);letter-spacing:-.022em;text-align:left;text-wrap:balance
+}
+.learning .pass-picker:has(.open-steps:active) h3 {translate:0 2px}
+.learning :is(.course-message,.guide-copy) {scrollbar-color:#81a9d4 transparent;scrollbar-width:thin;overscroll-behavior:contain}
+.learning .pass-course[data-mode=film] .course-message {
+  font-size:clamp(17px,1.3vw,22px);line-height:1.41;font-weight:650;background:transparent;
+  color:#243f62;border:0;box-shadow:none;min-height:0;padding:.2em;letter-spacing:-.012em
+}
+.learning :is(.piece-guide,.pass-course) button:focus-visible {outline:3px solid #2176eb;outline-offset:2px}
+.learning .pass-picker .open-steps:enabled:hover {translate:none}
+@media(hover:hover) {
+  .learning .pass-picker .open-steps:enabled:hover {background:#f6fbff;box-shadow:0 3px #92b7e2,0 9px 18px -8px #17457947}
+}
+
+/* The whole list is keyboard accessible. Playback pauses while it's open. */
+#step-menu {
+  position:fixed;inset:0;margin:auto;flex-direction:column;width:min(438px,94vw);max-width:none;overflow:hidden;
+  max-height:calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding:14px 16px 18px;border:0;border-radius:24px;background:#f3f8ff;color:var(--ink);
+  font:inherit;box-shadow:0 22px 65px #122c5261;
+  --enter:translateY(18px) scale(.975);opacity:0;transform:var(--enter);
+  transition:transform .22s ease,opacity .17s,display .23s allow-discrete,overlay .23s allow-discrete;
+}
+#step-menu[open] {display:flex;opacity:1;transform:none;transition-duration:.35s,.2s,.35s,.35s;transition-timing-function:var(--ease-out)}
+#step-menu::backdrop {background:#091d40a3;opacity:0;transition:opacity .22s,display .23s allow-discrete,overlay .23s allow-discrete}
+#step-menu[open]::backdrop {opacity:1}
+@starting-style {
+  #step-menu[open] {opacity:0;transform:var(--enter)}
+  #step-menu[open]::backdrop {opacity:0}
+}
+#step-menu header {display:flex;align-items:center;gap:16px;justify-content:space-between;padding:0 4px 12px 8px}
+#step-title {font-size:23px;font-weight:800;letter-spacing:-.03em;margin:0}
+#step-menu .close-steps {width:46px;height:46px;background:#dfebfc;border-radius:15px}
+#step-menu .course-steps {
+  display:flex;flex-direction:column;gap:5px;padding:5px;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-color:#8bafd9 transparent;scrollbar-width:thin;
+}
+#step-menu .course-steps button {
+  display:flex;justify-content:flex-start;text-align:left;flex:none;gap:13px;
+  width:100%;max-width:none;min-height:58px;padding:8px 12px;aspect-ratio:auto;
+  background:white;color:#1c395e;border-radius:14px;box-shadow:none;scale:1;
+  font-size:17px;line-height:1.22;animation:none;
+}
+#step-menu .course-steps button strong {
+  flex:none;display:grid;place-items:center;background:#e5effd;color:#30619c;width:36px;height:36px;border-radius:11px;
+}
+#step-menu .course-steps .won strong {background:#fff1c4}
+@media(hover:hover) {#step-menu .course-steps button:hover {background:#e2efff}}
+#step-menu .course-steps button[aria-current=step] {color:white;background:#1b477d}
+#step-menu .course-steps [aria-current=step]:not(.won) strong {color:#153856;background:#80efc5}
+#step-menu .course-steps button:focus-visible {outline-offset:1px}
+@scope (:root[data-motion="full"]) {
+  .learning:not(.quiet-lessons) #step-menu[open] .course-steps button {animation:step-arrive .33s var(--ease-out) min(var(--delay),140ms) backwards}
+  .learning:not(.quiet-lessons) .pass-course :is(.course-actions,.film-controls):not([hidden]) {animation:control-arrive .34s var(--ease-out)}
+}
+@keyframes step-arrive {from{opacity:.3;transform:translateY(8px)}}
+@keyframes control-arrive {from{opacity:.5;transform:translateY(10px)}}
+@media(max-width:940px) and (orientation:portrait) {
+  .lobby:has(.game-setup.learning:not(.browsing)) :is(.sidebar,.open-nav) {display:none}
+  .lobby .game-setup.learning:not(.browsing) {
+    bottom:0;--rim-min:max(118px + var(--safe),124px + var(--foot));
+    padding-bottom:var(--foot);
+  }
+  .lobby .learning :is(.pass-course,.piece-guide) {
+    --tap:clamp(46px,5.9dvh,54px);--action:clamp(48px,6.9dvh,62px);
+    margin:0;min-height:0;padding:clamp(6px,1.6dvh,18px) 0 clamp(11px,2.3dvh,26px);
+    gap:clamp(5px,1dvh,14px);overflow:visible;
+  }
+  .learning .lesson-top {
+    position:absolute;top:var(--safe);height:calc(var(--rim) - var(--safe));width:var(--page);left:var(--pad);
+    container:lesson / size;display:flex;flex-direction:column;justify-content:space-evenly
+  }
+  .learning .lesson-top .course-head {inset:auto;position:relative;gap:8px;height:var(--tap);flex:none}
+  .learning .lesson-top .course-head :is(h2,h3) {font-size:clamp(19px,5vw,24px)}
+  .learning .lesson-top .course-head button {box-shadow:var(--lift);width:var(--tap);height:var(--tap)}
+  .learning .lesson-top .pass-modes button {height:var(--tap);min-height:0;font-size:clamp(15px,3.9vw,19px)}
+  .learning .pass-picker .open-steps {min-height:clamp(56px,30cqh,72px);padding-block:clamp(6px,4cqh,12px)}
+  .learning .pass-picker h3 {margin-block:18px 0;font-size:clamp(16px,4.15vw,20px)}
+  .learning .lesson-top .guide-try {font-size:16px}
+  .lobby .learning .piece-guide .guide-copy,.lobby .learning .pass-course .course-message {
+    flex:0 1 auto;min-height:0;overflow-y:auto;align-items:safe center;border-radius:15px;
+    font-size:clamp(16px,4.35vw,20px);line-height:1.32;padding:.72em .88em;
+  }
+  .lobby .learning .pass-course[data-mode=film] .course-message {padding:.25em .3em;text-align:center;justify-content:safe center}
+  .learning .film-controls {gap:3px 12px}
+  .learning .film-track {height:34px}
+  .learning :is(.film-transport,.guide-actions,.course-actions) {gap:10px;font-size:clamp(16px,4.45vw,20px)}
+  #step-menu {--enter:translateY(70%);margin:auto auto 0;width:100%;border-radius:24px 24px 0 0;padding:14px 10px calc(14px + var(--foot))}
+  @container lesson (height < 193px) {
+    .learning .lesson-top .course-head h2 {display:none}
+    .learning .lesson-top:has(.pass-modes) .course-head {justify-content:space-between}
+    .learning .lesson-top .pass-modes {
+      position:absolute;top:calc((100cqh - var(--tap) - 56px)/3 - 4px);
+      inset-inline:calc(var(--tap) + 8px);padding:4px
+    }
+    .learning .lesson-top .pass-modes button {
+      flex-direction:column;gap:1px;padding:0;line-height:1.1;font-size:clamp(11px,3.45vw,15px)
+    }
+    .learning .lesson-top .pass-modes button svg {width:22px;height:22px}
+    .learning .lesson-top .pass-picker .open-steps {min-height:56px;padding-block:7px}
+    .learning .lesson-top .course-count::before {content:attr(data-subject) " · "}
+  }
+  @container lesson (height < 160px) {
+    .learning .lesson-top .guide-topic {grid-template-columns:46px 1fr 46px}
+    .learning .lesson-top .guide-topic button {width:46px;height:46px}
+    .learning .lesson-top .guide-try {font-size:14px}
+    .learning .lesson-top .guide-try svg {width:18px}
+  }
+  @container lesson (height < 132px) {
+    .learning .piece-guide:not(.single) .guide-try {display:none}
+  }
+  @media(max-height:750px),(min-aspect-ratio:1/2) {
+    .lobby .learning :is(.pass-course,.piece-guide) {padding:6px 0 10px;gap:5px;--action:48px}
+    .learning .film-controls {gap:0 10px}
+    .lobby .learning .pass-course[data-mode=film] {gap:2px;padding:5px 0 9px}
+    .learning .film-track {height:28px}
+    .lobby .learning .piece-guide .guide-copy,.lobby .learning .pass-course .course-message {
+      font-size:clamp(15px,4.2vw,17px);padding:.46em .68em;line-height:1.23;
+    }
+    .lobby .learning .pass-course[data-mode=film] .course-message {padding:0 .2em;line-height:1.16;font-size:clamp(15px,4vw,17px)}
+  }
+  @media(max-width:365px) {
+    .lobby .learning .pass-course[data-mode=film] {padding:4px 0 8px;gap:1px}
+    .learning .film-track {height:24px}
+    .lobby .learning .piece-guide .guide-copy {
+      font-size:14.5px;line-height:1.2;padding:0 .25em;color:#123457;
+      background:none;box-shadow:none;border-radius:0;font-weight:720
+    }
+    .learning .course-actions {gap:7px;font-size:15px}
+    .learning .course-actions button:not(.course-go) {width:48px}
+    .learning .course-actions .course-go svg {display:none}
+    .learning .lesson-top .course-count {font-size:12px}
+    .learning .pass-picker .open-steps {grid-template-columns:1fr 22px;padding-inline:13px;column-gap:5px}
+    .learning .pass-picker .open-steps svg:first-child {display:none}
+    .learning .pass-picker h3 {font-size:15px;margin-inline:13px 38px}
+    .learning .pass-picker .open-steps.solved {background:#cdffeb}
+  }
+}
+.learning.quiet-lessons #step-menu::backdrop {transition:none}
+@scope (:root[data-motion="reduced"]) {
+  #step-menu,#step-menu::backdrop {transition:none}
+}
+
+/* Live and recorded scores share the same hit areas and selection language. */
+.in-game .scoresheet b,.replaying .replay-moves button {
+  min-height:42px;cursor:pointer;border-radius:12px;line-height:1.22;
+  font-weight:800;transition:background-color .18s,color .18s,box-shadow .18s,scale .18s;
+}
+.in-game .scoresheet b:last-child {color:#0e5946;background:#baf4db}
+.in-game .in-past .scoresheet b[aria-current] {background:#ffda8a;color:#593100;outline-color:#b9630a}
+.in-game .scoresheet b:active,.replaying .replay-moves button:active {scale:.95}
+.in-game .past-position:not([hidden]) {
+  display:flex;gap:8px;padding:5px 5px 5px 12px;
+  background:#ffebbd;color:#653706;font-size:clamp(14px,1.1vw,18px);border-radius:17px
+}
+.past-position span {margin-right:auto;line-height:1.22;overflow-wrap:anywhere}
+.in-game .in-past .past-position button {gap:6px;min-height:46px;border-radius:12px;font-weight:800}
+.past-position svg {
+  flex:none;width:21px;fill:none;stroke:currentColor;stroke-width:2.35;stroke-linecap:round;stroke-linejoin:round
+}
+.past-position button svg {width:18px;transition:translate .24s var(--ease)}
+.past-position button:hover svg {translate:2px}
+.move-warning {
+  background:#fff0c9;color:#613503;font-weight:740;
+  font-size:clamp(15px,1.1vw,18px);line-height:1.36;text-wrap:pretty;
+  padding:13px 14px 13px 46px;border-radius:15px;position:relative
+}
+.move-warning::before {
+  content:"!";position:absolute;left:12px;top:50%;translate:0 -50%;
+  display:grid;place-items:center;width:24px;height:24px;background:#ffc354;
+  color:#532a03;border-radius:50%;font-weight:900;font-size:17px
+}
+.replaying .replay-controls button {min-height:48px;border-radius:14px}
+@media(min-width:941px) {
+  .in-game .scores {gap:clamp(14px,2.6dvh,26px)}
+  .in-game .scores .moves,.replay .replay-moves:has(button) {
+    padding:10px;border-radius:18px;background:#ffffffb8;box-shadow:0 4px 18px #2e598110;
+  }
+  .in-game .scores .columns {padding:3px 0 9px;color:#587391}
+  .in-game .scoresheet {color:#486481;font-size:.92em}
+  .in-game .scoresheet b {font-weight:700}
+  .in-game .scoresheet b:last-child {background:#d8f3eb;color:#205e54}
+  .in-game .scoresheet .move-badge {opacity:.85}
+  .scoresheet b:not(:last-child):not(:hover,:focus-visible,[aria-current]),
+  .replaying .replay-moves button:not(:hover,:focus-visible,[aria-current]) {background:#edf4fd}
+  .in-game .in-past .opponent {order:-3}
+  .in-game .in-past .past-position {order:-2}
+  .in-game .in-past .moves {box-shadow:0 0 0 2px #f3c66b}
+  .in-game .seat .taken:empty {display:none}
+  .in-game .in-past .seat .taken {display:none}
+}
+@media(max-width:940px) and (orientation:portrait) {
+  .lobby .sidebar {padding-inline:clamp(4px,1.4vw,12px)}
+  .lobby .sidebar .sections {width:min(100%,580px);margin:auto}
+  .lobby .sidebar .sections button[aria-current] {color:white}
+  .lobby .sidebar .sections button[aria-current]::after {display:none}
+  .lobby .sidebar .sections::before {
+    content:"";position:absolute;pointer-events:none;inset:5px auto 6px 0;z-index:-1;
+    width:20%;border-radius:15px;background:linear-gradient(120deg,#295882,#122f54);
+    box-shadow:0 2px 0 #0f2949,0 6px 10px -6px #18385461;
+    translate:var(--location,0%) 0;
+  }
+  .sections:has([data-section=armies][aria-current]) {--location:100%}
+  .sections:has([data-section=puzzles][aria-current]) {--location:200%}
+  .sections:has([data-section=learn][aria-current]) {--location:300%}
+  .sections:has([data-section=history][aria-current]) {--location:400%}
+  .lobby .sidebar .sections:not(:has([aria-current]))::before {display:none}
+  .replaying .replay .replay-moves {height:48px;top:calc(var(--above-board) - 55px);border-radius:15px}
+  .in-game .scoresheet b,.replaying .replay .replay-moves button {min-height:42px;padding-inline:10px}
+  .in-game .moves {
+    top:var(--safe);left:0;width:100%;height:44px;justify-content:center;
+    background:#0c25425c;box-shadow:inset 0 -1px #c4dcff18;border-radius:0;
+  }
+  .in-game .scoresheet:not(:empty) {
+    height:100%;gap:2px;padding:0 var(--pad);line-height:1;color:#bed2e9;
+  }
+  .in-game .scoresheet span {
+    display:flex;align-items:center;align-self:stretch;color:#91adcd;font-size:12px;margin:0 2px 0 6px;
+  }
+  .in-game .scoresheet span:first-child {margin-left:0}
+  .in-game .scoresheet b {
+    min-height:34px;font-size:14px;padding:0 9px;font-weight:650;line-height:1;
+    border-radius:11px;color:inherit;
+  }
+  .in-game .scoresheet b:last-child {color:#d4f4ed;background:#75d8b620}
+  .in-game .scoresheet b[role=button]:is(:hover,:focus-visible) {color:white;background:#96c1f52b}
+  .in-game .scoresheet .move-badge {font-size:12px;opacity:.8;box-shadow:none}
+  .in-game .in-past .moves {box-shadow:inset 0 -1px #ffc57560}
+  .in-game .in-past .past-position {margin-top:8px}
+  .in-game .in-past .player {padding-top:10px}
+  .in-game .move-warning {
+    position:absolute;top:var(--safe);bottom:auto;min-height:44px;
+    font-size:clamp(14px,3.7vw,18px);padding-block:7px;line-height:1.25;
+  }
+  .in-game .game-setup {--room:calc(var(--above-board) - var(--safe))}
+  .lobby.in-game .game-setup:not(.editing) {--seat:clamp(44px,var(--room) - 55px,70px)}
+  .in-game .game-setup .opponent,.in-game .game-setup .phone-sound {
+    margin-top:calc(var(--room) - var(--seat) - 5px)
+  }
+  .in-game .scores:has(.move-warning:not(.below-moves)) .moves {visibility:hidden}
+  .in-game .scores .move-warning.below-moves {top:calc(var(--safe) + 50px)}
+  .in-game .scores .mate-tip {top:var(--safe)}
+  .in-game .duel-tools button:enabled:active {background:#d5e8ff}
+  @media(max-height:770px),(min-aspect-ratio:1/2) {
+    .in-game .in-past .past-position {margin-top:3px;padding:2px 2px 2px 8px;gap:6px}
+    .in-game .in-past .past-position button {min-height:44px}
+    .in-game .in-past .player {padding:0}
+    .in-game .in-past .player strong {display:none}
+    .in-game .in-past .player .turn {font-size:13px}
+    .in-game .in-past .player time {padding:1px 7px;font-size:14px}
+    .replaying .replay .replay-controls button {min-height:44px}
+    .replaying .replay .replay-controls {gap:5px}
+  }
+  @media(max-height:610px),(min-aspect-ratio:58/100) {
+    .lobby.in-game .game-setup:not(.editing) {--bar:50px}
+    .in-game .duel-tools {padding-block:2px 4px}
+    .in-game .duel-tools button,.in-game .duel-tools .best {height:44px}
+    .in-game .in-past .past-position {margin-top:2px;padding-block:0}
+    .in-game .in-past .scores {gap:3px}
+    .in-game .in-past .player time {padding-block:0}
+  }
+}
+@scope (:root[data-motion="full"]) {
+  .in-game .in-past .past-position,.in-game .move-warning {animation:game-note .29s cubic-bezier(.16,1,.3,1)}
+  .in-game .in-past .scoresheet b[aria-current],.replaying .replay-moves button[aria-current] {animation:pick-move .3s var(--ease)}
+  .lobby .sidebar .sections::before {transition:translate .32s cubic-bezier(.2,.85,.24,1)}
+  .lobby .sidebar .sections button[aria-current] svg {animation:nav-pick .35s var(--ease)}
+}
+@keyframes game-note {from {opacity:.35;transform:translateY(6px)}}
+@keyframes pick-move {from {scale:.94} 55% {scale:1.03}}
+@keyframes nav-pick {from {transform:translateY(2px)} 45% {transform:translateY(-3px)}}
+

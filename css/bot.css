@@ -1,0 +1,89 @@
+/* Both pages size the same grid cell so switching modes keeps the board and launch button still. */
+.setup-pages {
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr);
+  flex:1 0 auto;
+}
+.standard-options,.bot-options {
+  grid-area:1/1;display:flex;flex-direction:column;min-width:0;
+  transition:opacity .21s .1s,translate .36s var(--ease) .07s,visibility 0s;
+}
+.setup-pages>[inert] {
+  pointer-events:none;
+  opacity:0;visibility:hidden;translate:-.6em 0;
+  transition:opacity .13s,translate .22s ease,visibility 0s .14s;
+}
+.setup-pages>.bot-options[inert] {translate:.6em 0}
+.match .sky {transition:translate .56s var(--ease),opacity .22s}
+
+.bot-antenna {transform-origin:26px 13px}
+.bot-eyes {transition:translate .26s var(--ease),stroke .24s}
+[data-mode=bot][aria-pressed=true] .bot-eyes {stroke:#75ffd0}
+[data-mode=bot]:is(:hover,:focus-visible) .bot-eyes {translate:1.6px -1px}
+
+.bot-options {padding-bottom:.95em}
+.difficulty {
+  display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;
+  container-type:inline-size;row-gap:.42em;padding-bottom:.7em;
+}
+.match .difficulty h3 {margin:0;font-size:min(1em,7.25cqw)}
+.level-readout {
+  font-size:min(1em,7.25cqw);font-weight:800;letter-spacing:-.025em;
+  color:#215fb9;white-space:nowrap;
+}
+.level-slider {
+  --diameter:clamp(30px,1.96em,42px);
+  position:relative;width:100%;height:max(44px,2.8em);
+}
+/* The native thumb and painted handle share the same end stops. */
+#bot-level {
+  position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;
+  font:inherit;appearance:none;opacity:0;cursor:grab;touch-action:pan-y;
+}
+#bot-level::-webkit-slider-thumb {
+  appearance:none;width:var(--diameter);height:var(--diameter);
+}
+#bot-level::-moz-range-thumb {width:var(--diameter);height:var(--diameter);border:0}
+#bot-level:active {cursor:grabbing}
+.level-rail {
+  position:absolute;inset:50% calc(var(--diameter) / 2) auto;
+  height:.68em;translate:0 -50%;pointer-events:none;
+}
+.level-rail::before,.level-rail::after {
+  content:"";position:absolute;inset:0 calc(var(--diameter) / -2 + 2px);border-radius:1em;
+}
+.level-rail::before {
+  background:#d3e5f8;box-shadow:inset 0 2px 3px #345d8e36,0 1px 0 #fff;
+}
+.level-rail::after {
+  right:calc(100% - var(--level));
+  background:linear-gradient(100deg,#57c8ff,#3077ee);
+  box-shadow:inset 0 -2px 1px #204dad4d,inset 0 1px 0 #fff6;
+}
+.level-knob {
+  position:absolute;z-index:1;top:50%;left:var(--level);translate:-50% -50%;
+  display:grid;place-items:center;width:var(--diameter);aspect-ratio:1;
+  background:#fff;border-radius:50%;border:2px solid #387eec;
+  box-shadow:0 2px 0 #2057b1,0 4px 8px #254c8538,inset 0 -3px 0 #d7ebff;
+  transition:scale .24s var(--spring),box-shadow .2s;
+}
+.match .level-knob svg {width:70%;stroke:none;color:#173b66;rotate:var(--tilt,0deg)}
+.level-slider:has(:focus-visible) .level-knob {outline:2px solid #194b97;outline-offset:4px}
+@media(hover:hover) {
+  .level-slider:hover .level-knob {scale:1.09}
+}
+.level-slider:active .level-knob {scale:1.04;box-shadow:0 1px 0 #2057b1,0 0 0 5px #458fff2e}
+.bot-army {margin-top:var(--space);min-width:0}
+.army-modes button {
+  height:5.1em;flex-direction:column;gap:.33em;
+  font-size:min(.85em,4.95cqw);white-space:nowrap;letter-spacing:-.035em;
+}
+.army-modes svg {width:2.54em;height:2.29em}
+.army-modes .glint {transform-origin:center;transform-box:fill-box}
+#bot-templates {
+  margin-top:.58em;
+  transition:opacity .2s,translate .36s var(--spring),visibility 0s;
+}
+#bot-templates[inert] {
+  opacity:0;translate:0 -.55em;visibility:hidden;
+  transition:opacity .16s,translate .22s var(--ease),visibility 0s .16s;
+}

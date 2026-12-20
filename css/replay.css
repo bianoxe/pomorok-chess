@@ -1,0 +1,31 @@
+#demo-notice,#demo-access{font-family:Manrope,Arial,sans-serif;color:#153353}
+#demo-notice{position:fixed;inset:0;margin:auto;padding:24px;border:none;border-radius:24px;width:min(435px,92vw);max-height:92dvh;background:#f7faff;box-shadow:0 16px 80px #102a4d44;text-align:left;box-sizing:border-box;overflow:auto;z-index:9999}
+#demo-notice::backdrop{background:#0f254e70;backdrop-filter:blur(5px)}
+#demo-notice strong{font-size:22px;font-weight:800}
+#demo-notice p{margin:14px 0 20px;font-size:14px;line-height:1.55}
+#demo-notice div{display:flex;gap:8px}
+#demo-notice button{position:static;flex:1;font:700 14px Manrope,Arial,sans-serif;min-height:46px;border-radius:13px;padding:10px 8px;border:none;background:#e3ecf8;color:inherit;cursor:pointer}
+#demo-notice button[data-yes]{width:100%;background:#215fcb;color:white;font-size:16px}
+#demo-notice button[data-yes]:disabled{background:#dce5f2;color:#5e7088;cursor:not-allowed}
+#demo-notice .share{margin:0 0 18px;line-height:1.6}
+#demo-notice .share label{cursor:pointer}
+#demo-notice #policy-link{display:inline;min-height:0;padding:0;background:transparent;border-radius:0;color:#174fba;text-decoration:underline;text-underline-offset:3px;font:inherit}
+#demo-notice small:empty{display:none}
+#game-policy{position:fixed;inset:0;margin:auto;box-sizing:border-box;border:0;width:min(490px,92vw);max-height:88dvh;padding:24px;border-radius:24px;background:#f7faff;color:#153353;font:500 14px/1.5 Manrope,Arial,sans-serif;text-align:left;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#game-policy::backdrop{background:#0f254e88;backdrop-filter:blur(5px)}
+#game-policy strong{font-size:22px;font-weight:800}
+#game-policy p{margin:12px 0}
+#game-policy button{position:static;width:100%;padding:13px;border:0;border-radius:13px;background:#215fcb;color:white;font:750 16px Manrope,Arial,sans-serif;cursor:pointer}
+#demo-notice .nick-label{display:grid;margin:18px 0 16px;gap:6px;font-weight:700;font-size:13px}
+#demo-notice input[name=nickname]{width:100%;box-sizing:border-box;border:1px solid #c6d5ed;border-radius:12px;background:white;color:#153353;padding:12px;font:600 16px Manrope,Arial,sans-serif;user-select:text}
+#demo-notice .share{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;font-weight:750}
+#demo-notice input[type=checkbox]{width:20px;height:20px;flex:none;margin:0;appearance:auto;accent-color:#215fcb}
+#demo-notice form p{font-size:12px;color:#48617e;margin:9px 0 16px}
+#feedback-author{display:block;font-size:11px;line-height:1.35;margin:0 0 8px;color:#466484}
+#demo-access{white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#demo-notice small{display:block;margin-top:10px;line-height:1.5}
+#demo-notice button[data-history],#demo-notice button[data-export]{width:100%;margin-top:8px}
+#demo-notice button[hidden]{display:none}
+#demo-access{position:fixed;bottom:max(5px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:1px solid #aac0da77;border-radius:13px;font-size:11px;font-weight:700;padding:4px 12px;line-height:16px;background:#f5faffda;cursor:pointer;z-index:20}
+#demo-access[data-on=true]{color:#116251}
+main.in-menu ~ #demo-access,html.locked #demo-access{display:none}

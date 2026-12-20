@@ -1,0 +1,601 @@
+/* Lessons use the game board, palette and piece gestures from the army editor. */
+.learning {--pop:cubic-bezier(.21,1.29,.3,1);--press:#b3ceea;--ink:#132e52}
+.learning .match,.learning .collection,.browsing .army-preview,.browsing::before {display:none}
+.learning .formation,.learning .away-army,.learning .light-mask {visibility:hidden;pointer-events:none}
+.lobby .learning .lesson-arena {opacity:1}
+.learning .lesson-arena .squares {border-radius:inherit}
+.training-pass :is(.pieces,.guide,.move-seal) {visibility:hidden}
+.training-pass .squares button {background:none!important;box-shadow:none!important;animation:none!important}
+.training-pass .squares button:focus-visible {outline:4px solid #fff;outline-offset:-6px}
+.training-pass .squares button::before,.training-pass .squares button::after {display:none!important}
+.pass-film {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;border-radius:inherit}
+.lesson-target {
+  position:absolute;inset:2%;border:solid max(2px,.5cqw) #174777;border-radius:16%;
+  pointer-events:none;box-shadow:inset 0 0 0 max(1px,.32cqw) #75ffde;
+  mask:linear-gradient(90deg,#000 30%,transparent 30% 70%,#000 70%),
+       linear-gradient(#000 30%,transparent 30% 70%,#000 70%);
+  mask-composite:intersect;animation:mark-square 1.75s var(--ease) .35s infinite;
+}
+@keyframes mark-square {30% {scale:.86}60% {scale:1}}
+.lesson-promo {
+  position:absolute;z-index:10;inset:40% 10% auto;display:flex;background:#eff7ff;
+  border-radius:3cqw;box-shadow:0 1cqw 4cqw #16345855;animation:lesson-up .36s var(--pop);
+}
+.lesson-promo button {width:25%;aspect-ratio:1;border-radius:3cqw}
+.lesson-promo button:hover {background:#cfe5ff}
+.lesson-promo img {width:88%}
+.learning :is(.piece-guide,.pass-course,.guide-library) {
+  color:var(--ink);position:absolute;pointer-events:auto;overscroll-behavior:contain;
+  font-size:clamp(14px,min(1.23vw,2.15svh),21px);
+}
+.learning :is(.piece-guide,.pass-course,.guide-library) svg {
+  fill:none;stroke:var(--ink);stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round;
+  overflow:visible;width:1.55em;flex:none;
+  transition:rotate .38s var(--pop),scale .35s var(--pop),translate .34s var(--pop)
+}
+.learning :is(.piece-guide,.pass-course,.guide-library) button {
+  font-weight:800;letter-spacing:-.022em;gap:.45em;position:relative;
+  transition:translate .32s var(--pop),scale .32s var(--pop),color .25s,background-color .26s,box-shadow .3s,opacity .22s,filter .2s;
+  outline-offset:3px;outline-color:#226cf0;touch-action:manipulation;
+}
+.learning button:disabled {cursor:default}
+@media (hover:hover) {
+  .learning :is(.piece-guide,.pass-course,.guide-library) button:enabled:hover {translate:0 -2px;filter:brightness(1.035)}
+  .learning :is(.piece-guide,.pass-course,.guide-library) button:enabled:hover svg {scale:1.1;rotate:-6deg}
+  .learning .guide-back:hover svg,.learning .film-prev:hover svg {translate:-.16em 0}
+  .learning :is(.guide-play,.quick-go,.film-next):hover svg {translate:.16em 0}
+  .learning :is(.course-redo,.guide-reset):hover svg {rotate:-42deg!important}
+}
+.learning :is(.piece-guide,.pass-course,.guide-library) button:enabled:active {
+  translate:0 2px;scale:.95;transition-duration:.09s;filter:brightness(.98)
+}
+.learning :is(.pass-modes,.library-tabs) {
+  display:flex;align-items:center;isolation:isolate;position:relative;
+  background:#ccdef3;padding:4px;border-radius:1.14em;box-shadow:inset 0 2px 4px #24456e1a;
+}
+:is(.pass-modes,.library-tabs)::before {
+  content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);z-index:-1;
+  background:linear-gradient(130deg,#284f80,#132f55);border-radius:.92em;
+  box-shadow:0 2px #0c2445,0 5px 10px #18396235;
+  transition:translate .44s var(--pop);
+}
+.quick .library-tabs::before,[data-mode=try] .pass-modes::before {translate:100%}
+:is(.library-tabs,.pass-modes) button {flex:1;height:2.8em;border-radius:.92em;color:#375576;white-space:nowrap}
+:is(.library-tabs,.pass-modes) button[aria-pressed=true] {color:white}
+:is(.library-tabs,.pass-modes) button[aria-pressed=true] svg {animation:learn-bounce .47s var(--pop)}
+/* The collection */
+.guide-library {inset:0 0 0 var(--rail);padding:clamp(15px,3.7svh,60px) clamp(16px,3.6vw,82px);overflow:auto}
+.library-inner {max-width:72em;height:100%;margin:auto;display:flex;flex-direction:column;gap:clamp(14px,3.4svh,48px)}
+.library-head {display:flex;align-items:center;justify-content:space-between;gap:1em;animation:lesson-up .4s var(--ease)}
+.library-head h2 {font-weight:800;letter-spacing:-.055em;font-size:2.1em}
+.library-tabs {width:23em}
+.library-figures {
+  display:grid;flex:1;min-height:0;grid-template-rows:auto minmax(21em,1fr);
+  gap:clamp(10px,1.9svh,24px);padding-bottom:6px
+}
+.library-figures h3 {margin:0;display:flex;align-items:center;gap:.6em;letter-spacing:-.035em;font-size:1.22em;font-weight:800}
+.library-figures h3::after {content:"";height:2px;background:#87acd548;flex:1;border-radius:10px}
+.guide-roster {display:grid;gap:clamp(10px,1.25vw,26px)}
+.guide-roster {grid-template:repeat(3,minmax(0,1fr))/repeat(20,minmax(0,1fr))}
+@media(min-width:520px) and (max-width:940px) and (orientation:landscape) and (pointer:coarse) {
+  .guide-roster [data-guide] {grid-column:span 5}
+  .guide-roster [data-guide]:nth-child(n+9) {grid-column:span 4}
+}
+.learning .guide-library [data-guide] {
+  --round:1.22em;min-width:0;min-height:0;isolation:isolate;overflow:hidden;
+  border:2px solid white;border-radius:var(--round);background:linear-gradient(#fff,#f1f7ff);gap:0;
+  box-shadow:0 4px #abc7e7,0 11px 17px -9px #294c7838;
+  animation:deal-piece .67s cubic-bezier(.19,.77,.29,1) var(--delay) backwards;
+}
+.learning .guide-roster [data-guide] {
+  display:grid;justify-items:start;text-align:left;justify-content:stretch;align-content:stretch;
+  grid-template-rows:minmax(0,1fr) auto auto;grid-template-columns:minmax(0,1fr);
+  padding:0 .86em .8em;
+}
+.guide-roster button::before,.guide-roster button::after {
+  content:"";position:absolute;inset:0 0 4.52em;z-index:-1;
+  border-radius:calc(var(--round) - 2px) calc(var(--round) - 2px) .45em .45em;
+}
+.guide-roster button::before {
+  background:radial-gradient(ellipse at 48% 108%,#fffffff5,transparent 65%),
+    linear-gradient(145deg,#ffffff65,transparent 77%),var(--sky);
+}
+.guide-roster button::after {
+  background:conic-gradient(#fff4 25%,transparent 0 50%,#fff4 0 75%,transparent 0) center / 3.5em 3.5em;
+  mask-image:linear-gradient(130deg,transparent 15%,black);transition:background-position .82s var(--ease);
+}
+.guide-library .piece-art {width:100%;height:100%;align-self:center;bottom:0;min-height:0}
+.guide-roster .piece-art {height:calc(100% - 1.63em);bottom:.34em}
+.guide-library .piece-art::before {width:60%;left:20%;height:12%;bottom:-1%}
+.guide-library .piece-art img {transition:scale .42s var(--pop)}
+.guide-roster strong {font-size:clamp(14px,min(1.34vw,2.4svh),24px);letter-spacing:-.03em;line-height:1.38}
+.ability-caption {font-size:.83em;font-weight:650;letter-spacing:-.018em;line-height:1.5;color:#405e80}
+.guide-roster strong::after {
+  content:"";position:absolute;bottom:1.76em;right:.86em;width:.42em;height:.42em;
+  border:solid #416591;border-width:.14em .14em 0 0;rotate:45deg;transition:translate .32s var(--pop)
+}
+.guide-library .pass-badge,.guide-library .mastered::after {
+  position:absolute;top:.58em;left:.58em;background:#183a63;color:white;
+  display:flex;align-items:center;gap:.28em;border-radius:2em;box-shadow:0 2px 5px #102f5721;
+  font-weight:800;font-size:.78em;padding:.26em .6em .26em .38em;
+}
+.learning .pass-badge svg {width:1.2em;stroke:none}
+.guide-library .mastered::after {content:"✓";padding:0;inset:.42em .42em auto auto;z-index:1;background:#16835c;width:1.8em;height:1.8em;justify-content:center;mask:none;animation:learn-bounce .36s var(--pop)}
+@media(hover:hover) {
+  .learning .guide-library [data-guide]:enabled:hover {translate:0 -5px;box-shadow:0 5px #679de0,0 12px 22px -5px #305b8d42}
+  .guide-library [data-guide]:hover::after {background-position:calc(50% + 1em) 50%}
+  .guide-library [data-guide]:hover .piece-art img {scale:1.06}
+  .guide-roster button:hover strong::after {translate:.25em 0}
+}
+/* Animated example on the quick start page */
+.quick-start {
+  margin:auto;display:grid;grid-template-columns:1.24fr 1fr;overflow:hidden;
+  flex:none;width:100%;border:3px solid white;border-radius:1.75em;background:#f5faff;
+  box-shadow:0 5px #b0cce9,0 17px 40px -12px #21477936;
+}
+.quick-info {padding:clamp(18px,3.1vw,56px);display:grid;align-content:center;gap:1.15em}
+.quick-info strong {font-size:2em;letter-spacing:-.045em;line-height:1.18}
+.quick-info p {color:#325379;line-height:1.45;font-weight:650}
+.quick-steps {display:flex;flex-wrap:wrap;gap:.65em}
+.quick-steps button {padding:.65em .92em;background:#e1edff;border-radius:1em;color:#214472;box-shadow:0 3px #bdd4f1;font-size:.87em}
+.quick-stars {display:flex;justify-content:space-between;max-width:22em}
+.learning .quick-stars svg {width:2em;stroke:none;animation:lesson-up .38s var(--pop) backwards}
+.quick-stars svg:not(.won) {opacity:.34;filter:grayscale(1)}
+.quick-scene {
+  position:relative;isolation:isolate;overflow:hidden;display:grid;align-content:center;
+  background:linear-gradient(170deg,#8cd7ff,#edf7ff 70%);
+}
+.quick-scene::before,.course-head::before {
+  content:"";pointer-events:none;position:absolute;inset:0;z-index:-1;
+  background:url('../assets/menu/foothills.svg') center bottom/auto 31% no-repeat,url('../assets/menu/range.svg') center bottom/auto 78% no-repeat;
+}
+.quick-scene::after {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(circle at 70% 21%,#fff 0 3%,#fff8 3.2%,transparent 28%);
+}
+.quick-scene div {
+  width:92%;margin:auto;aspect-ratio:5;position:relative;border-radius:1em;
+  background:repeating-linear-gradient(90deg,#f8fbff 0 20%,#90aed4 20% 40%);box-shadow:0 .48em #4775b8,0 1.24em 1.7em #20416d55;
+}
+.quick-scene :is(img,svg) {position:absolute;inset:0 auto 0 3%;width:15%;height:100%;filter:drop-shadow(0 .18em .06em #1a355946)}
+.quick-scene img:first-child {z-index:1;animation:pass-scene 4.8s infinite}
+.quick-scene img+img {left:42%;animation:pass-enemy 4.8s infinite}
+.learning .quick-scene svg {left:83%;width:14%;stroke:none;animation:pass-goal 4.8s infinite}
+@keyframes pass-scene {
+  0%,14% {translate:0;scale:1;opacity:1}19% {translate:-5%;scale:1.07 .88}
+  45%,77% {translate:530%;scale:1;opacity:1}84% {translate:530%;opacity:0}85% {translate:0;opacity:0}100% {opacity:1}
+}
+@keyframes pass-enemy {0%,30% {scale:1;opacity:1;rotate:0deg}34% {scale:1.15;rotate:7deg;opacity:1}42%,84% {scale:.15;opacity:0}94%,100% {scale:1;opacity:1}}
+@keyframes pass-goal {0%,36% {scale:1;opacity:1;translate:0;rotate:0deg}45% {translate:0 -65%;rotate:28deg;scale:1.4;opacity:1}56%,82% {translate:0 -90%;opacity:0}100% {opacity:1}}
+
+/* A common lesson panel for games, examples and playback. */
+.game-setup.learning {--panel:clamp(306px,29vw,486px)}
+.learning :is(.pass-course,.piece-guide) {
+  inset:0 0 0 auto;width:var(--panel);padding:clamp(12px,2.75svh,44px) 1.22em clamp(18px,3.45svh,48px);
+  display:flex;flex-direction:column;gap:clamp(12px,2.65svh,40px);overflow:auto;
+  animation:lesson-in .6s var(--ease);
+}
+.learning :is(.pass-course,.piece-guide)>* {flex:none}
+.course-head {
+  position:relative;display:flex;align-items:center;gap:.65em;isolation:isolate;
+  padding:.7em .8em;height:clamp(83px,15svh,167px);border-radius:1.3em;
+  color:white;background:radial-gradient(ellipse at 75% 115%,#719ad7,transparent 68%),linear-gradient(120deg,#122f53,#244578);
+  box-shadow:0 4px #122e4e,0 10px 22px -10px #1734547a;
+}
+.course-head::before {border-radius:inherit;opacity:.55;background-size:100% 40%,100% 89%;mask-image:linear-gradient(90deg,#0004,#000)}
+.course-head :is(h2,h3) {
+  margin:0;align-self:flex-end;position:absolute;bottom:.52em;left:.62em;letter-spacing:-.04em;
+  line-height:1.2;font-weight:800;font-size:clamp(19px,1.91vw,32px);text-shadow:0 2px 5px #122b4d7d;
+}
+.lesson-hero {
+  position:absolute;right:3%;bottom:5%;height:85%;width:30%;object-fit:contain;object-position:center bottom;
+  pointer-events:none;filter:drop-shadow(0 4px 2px #081e3d75);transform-origin:50% 90%;
+  animation:hero-drop .62s var(--pop);
+}
+.learning .guide-back,.learning .lesson-audio {
+  align-self:flex-start;width:2.58em;aspect-ratio:1;background:white;
+  box-shadow:0 3px #a9c8ef,0 5px 10px #193d6826;border-radius:.85em;
+}
+.learning .guide-back svg {stroke-width:2.65}
+.earned-star {position:fixed;z-index:9;pointer-events:none;translate:-50% -50%;filter:drop-shadow(0 3px 4px #70491f55)}
+.learning .pass-course .earned-star svg {width:clamp(29px,3.5vw,50px);height:auto;display:block;stroke:none}
+.learning .course-steps button svg {width:68%;stroke:none;animation:win-star .48s var(--pop)}
+.course-message,.guide-copy {
+  position:relative;background:#fff;border:2px solid #fff;border-radius:1.17em;
+  color:#1e405f;box-shadow:0 4px #c4daf2,0 8px 16px #2148770d;
+  font-size:1.14em;line-height:1.42;letter-spacing:-.018em;font-weight:680;
+  padding:1em;transition:color .26s,background .3s,box-shadow .3s;
+}
+.course-message {display:flex;align-items:center;gap:.62em;min-height:6.4em}
+.course-message p {text-wrap:pretty}
+.course-message em {font-weight:800;font-style:normal;color:#165cc6}
+.course-reaction:empty {display:none}
+.course-reaction {display:grid;place-items:center}
+.learning .course-reaction svg {width:2.05em}
+[data-tone=good] .course-reaction svg {stroke:none}
+[data-tone=good] .course-message,.piece-guide[data-phase=done] .guide-copy {
+  background:#d6ffed;color:#10563f;box-shadow:0 4px #92dfc0
+}
+[data-tone=good] .course-message em {color:#09633c}
+[data-tone=error] .course-message {background:#fff3ce;color:#704110;box-shadow:0 4px #efcd83}
+.film-controls,.course-actions,.guide-try {margin-top:auto}
+.film-track {position:relative;height:2em;margin-bottom:.64em}
+.film-chapters {
+  position:absolute;inset:calc(50% - .32em) 0 auto;height:.64em;border-radius:1em;
+  background:#c6dbf5;box-shadow:inset 0 2px 3px #173c791c;
+}
+.film-chapters::before {
+  content:"";position:absolute;inset:0 auto 0 0;width:var(--filled,0%);border-radius:inherit;
+  background:linear-gradient(90deg,#326bed,#35b7ff);box-shadow:inset 0 -2px #1757ad38;
+}
+.film-track input {
+  position:absolute;inset:0;width:100%;margin:0;appearance:none;background:transparent;
+  border:0;cursor:pointer;outline-offset:1px;border-radius:1em;touch-action:none;font:inherit;
+}
+.film-track input::-webkit-slider-thumb {
+  appearance:none;background:white;box-shadow:0 2px 6px #173c7980;border:4px solid #377ef0;
+  height:1.25em;width:1.25em;border-radius:50%;transition:scale .25s var(--pop)
+}
+.film-track input:active::-webkit-slider-thumb {scale:1.22}
+.film-track:focus-within .film-chapters {box-shadow:0 0 0 3px #427be326;border-radius:1em}
+.film-track input::-moz-range-thumb {background:white;border:4px solid #377ef0;border-radius:50%}
+.film-transport,.course-actions,.guide-actions {display:flex;gap:.65em;align-items:center;animation:lesson-up .37s var(--pop)}
+.learning :is(.film-transport,.course-actions,.guide-actions) button,.quick-go {
+  height:var(--action,3.4em);border-radius:1em;min-width:var(--action,3.4em);
+  background:white;box-shadow:0 4px var(--press),0 8px 13px -5px #21477626;
+}
+.learning button:is(.film-play,.guide-play,.course-go,.quick-go) {
+  flex:1;color:#0d473b;background:linear-gradient(#6cecb3,#45d998);
+  box-shadow:inset 0 2px #ffffff70,0 4px #29ae79,0 12px 21px -9px #1ba37560;
+}
+.learning :is(.guide-play,.film-play,.course-go,.quick-go) svg {width:1.36em;stroke:#105042}
+.learning .film-play svg {stroke-width:3;fill:white}
+.learning .film-transport button:disabled {opacity:.42}
+.learning .course-go svg {width:1.7em}
+.learning .pass-course[data-phase=ready] .course-go {
+  background:linear-gradient(#fff1a7,#ffd56e);color:#643b14;
+  box-shadow:inset 0 2px #fffbdb,0 4px #e7a542,0 9px 14px #bd85272b
+}
+.learning .course-go[data-finish=true] svg {stroke-width:3}
+.learning .course-go:disabled svg {stroke:none}
+.learning .guide-play.retry .guide-next {display:none}
+.learning .course-go span,.learning .guide-play span {animation:lesson-up .26s var(--ease)}
+.guide-topic {display:grid;grid-template-columns:2.8em 1fr 2.8em;align-items:center;gap:.35em}
+.single .guide-topic {display:none}
+.guide-topic button {background:white;aspect-ratio:1;border-radius:.9em;box-shadow:0 3px var(--press)}
+.guide-current {display:grid;justify-items:center;gap:.53em;text-align:center;min-width:0}
+.guide-current h4 {font-weight:800;font-size:1.13em;line-height:1.14;letter-spacing:-.03em;margin:0}
+.guide-dots {display:flex;gap:.3em}
+.guide-dots i {width:.43em;height:.43em;border-radius:1em;background:#9bb9dc}
+.guide-dots .current {width:1.15em;background:#377adc;animation:learn-bounce .38s var(--pop)}
+.guide-copy {margin:0}
+.guide-try {display:flex;align-items:center;gap:.5em;font-weight:800;color:#245d9f}
+[data-phase=done] .guide-try {color:#126148}
+.piece-guide:not([data-phase=done]) :is(.guide-check,.guide-next),
+[data-phase=done] :is(.guide-try,.guide-play) svg:first-child {display:none}
+.guide-check,.guide-next {animation:win-star .42s var(--pop)}
+.guide-play[aria-disabled=true] {cursor:default;filter:saturate(.5)}
+@keyframes lesson-up {from {opacity:0;translate:0 .85em;scale:.96}}
+@keyframes lesson-in {from {opacity:0;translate:4.2em 0}}
+@keyframes deal-piece {
+  0% {opacity:0;transform:perspective(600px) translateY(44px) rotateX(-28deg) scale(.82)}
+  62% {opacity:1;transform:perspective(600px) translateY(-6px) rotateX(5deg) scale(1.025)}
+  83% {transform:perspective(600px) translateY(2px) rotateX(-1deg)}
+  100% {transform:perspective(600px) translateY(0)}
+}
+@keyframes guide-drift {
+  0%,100% {translate:0 0}
+  45% {translate:0 -6%}
+}
+@keyframes guide-shadow {
+  0%,100% {scale:1;opacity:.95}
+  45% {scale:.75;opacity:.62}
+}
+@keyframes guide-beckon {
+  0%,56%,100% {translate:0;rotate:0deg}
+  64% {translate:0 4%;scale:1.1 .89}
+  75% {translate:0 -13%;rotate:7deg;scale:.96 1.06}
+  86% {translate:0 1%;rotate:-4deg;scale:1.05 .94}
+}
+@keyframes guide-signal {
+  0%,52%,100% {scale:1;rotate:0deg}
+  62% {scale:1.18;rotate:-10deg}
+  74% {scale:1.12;rotate:8deg}
+  83% {scale:1.1;rotate:-5deg}
+}
+@keyframes guide-press {
+  0% {transform:scale(1)}
+  22% {transform:translateY(2px) scale(.93)}
+  63% {transform:translateY(-3px) scale(1.035)}
+  100% {transform:scale(1)}
+}
+@keyframes advance-hand {
+  0%,52%,100% {translate:0 0}
+  64% {translate:.32em 0}
+  76% {translate:0 0}
+  87% {translate:.19em 0}
+}
+.guide-library [data-guide] .piece-art {transform:translateX(calc(5% * var(--lean,0))) rotate(calc(4deg * var(--lean,0)));transform-origin:center 90%}
+.guide-library [data-guide] .piece-art img {animation:guide-drift 3.2s ease-in-out var(--float-delay) infinite}
+.guide-library .piece-art::before {animation:guide-shadow 3.2s ease-in-out var(--float-delay) infinite}
+.learning .guide-roster button::before {background-position:calc(50% + 8% * var(--lean,0)) 100%}
+.learning .lesson-hero {animation:hero-drop .62s var(--pop),guide-beckon 3.8s ease-in-out .65s infinite}
+.learning .pass-badge svg,.learning .pass-course[data-phase=ready] .course-go svg {animation:guide-signal 2.55s ease-in-out infinite;transform-origin:50% 75%}
+.learning .quick-go svg,.learning [data-phase=done] :is(.guide-next,.course-go svg) {animation:advance-hand 2.2s ease-in-out infinite}
+.learning .lesson-arena:not(.training-pass) .chessman.chosen:not(.held) img {animation:guide-drift 1.74s ease-in-out infinite}
+.learning :is(.piece-guide,.pass-course,.guide-library) button:enabled:active svg {scale:.8}
+.learning .guide-try svg:first-child {animation:advance-hand 2.2s ease-in-out infinite}
+@keyframes hero-drop {0% {translate:0 -24%;opacity:0;rotate:9deg}65% {scale:1.08 .91;translate:0 3%}}
+@keyframes learn-bounce {from {scale:.6;rotate:-13deg}}
+@keyframes win-star {0% {scale:0;rotate:-48deg}65% {scale:1.22;rotate:10deg}}
+@keyframes learn-exit {to {opacity:0;transform:translateX(-10%) scale(.9)}}
+@keyframes learn-arrive {from {opacity:0;transform:translateX(11%) scale(.93)}}
+.learning:is([data-turn=open],[data-turn=back]) {view-transition-name:lesson}
+.learning:is([data-turn=quick],[data-turn=roster]) :is(.library-figures,.quick-start) {view-transition-name:lesson}
+.learning[data-turn] .library-head {view-transition-name:guide-head}
+::view-transition-group(lesson) {animation-duration:.48s;animation-timing-function:var(--ease)}
+::view-transition-group(guide-head) {animation-duration:.36s}
+.learning .library-figures h3 {animation:lesson-up .4s var(--ease) both}
+.learning .quick-info>* {animation:lesson-up .4s var(--ease) backwards}
+.quick-info p {animation-delay:45ms!important}
+.quick-info .quick-steps {animation-delay:90ms!important}
+.quick-info .quick-stars {animation-delay:135ms!important}
+.quick-info .quick-go {animation-delay:175ms!important}
+.learning .film-controls {animation:lesson-up .35s var(--ease)}
+.learning .lesson-audio svg {animation:learn-bounce .36s var(--pop)}
+.learning:is([data-turn=open],[data-turn=back]) .lesson-hero {view-transition-name:learn-hero}
+::view-transition-group(learn-hero) {animation-duration:.45s;animation-timing-function:var(--ease)}
+@media (min-width:941px) {
+  .learning:is([data-turn=open],[data-turn=back]) [data-guide].chosen .piece-art img {view-transition-name:learn-hero}
+}
+::view-transition-old(lesson) {animation:learn-exit .32s cubic-bezier(.4,0,.65,.8) both}
+::view-transition-new(lesson) {animation:learn-arrive .52s var(--ease) .09s both}
+html:has([data-turn=back],[data-turn=roster])::view-transition-old(lesson) {animation-name:learn-arrive;animation-direction:reverse}
+html:has([data-turn=back],[data-turn=roster])::view-transition-new(lesson) {animation:learn-exit .5s cubic-bezier(.56,0,.91,.25) .09s reverse both}
+html:has(.learning[data-turn])::view-transition {pointer-events:none}
+
+@media(max-width:1100px) {
+  .guide-library {padding-inline:2.3vw}
+  .learning .guide-roster [data-guide] {padding-inline:.6em}
+  .guide-roster strong::after {display:none}
+  .ability-caption {font-size:.76em}
+}
+@media(max-width:940px) {
+  .guide-library {left:0;padding-top:12px}
+  .learning .open-nav {z-index:2}
+  .library-head {padding-left:60px}
+  .library-head h2 {font-size:1.68em}
+  .game-setup.learning {--panel:clamp(236px,36vw,320px)}
+  .learning :is(.pass-course,.piece-guide) {padding-inline:.8em}
+  .course-head :is(h2,h3) {font-size:1.25em}
+}
+@media(max-height:665px) and (min-width:520px) and (orientation:landscape) {
+  .learning .guide-library {font-size:clamp(12px,2.5svh,14px)}
+  .library-inner {gap:2.4svh}
+  .library-figures {grid-template-rows:auto minmax(18em,1fr);gap:1.8svh}
+  .learning :is(.pass-course,.piece-guide) {gap:2.4svh;padding-block:2svh 2.8svh;--action:3em;font-size:clamp(12px,2.72svh,16px)}
+  .course-head {height:16svh;padding:.55em}
+  .course-head :is(h2,h3) {font-size:1.36em}
+  .course-message,.guide-copy {font-size:1.05em;padding:.8em;min-height:0}
+  .film-track {margin:0}
+  .pass-modes button {height:2.4em}
+}
+@media(max-width:700px) and (orientation:landscape),(max-height:490px) and (orientation:landscape) {
+  .learning .guide-library {padding:8px 14px 12px;font-size:12px}
+  .library-head {padding-left:61px;min-height:44px}
+  .library-head h2 {font-size:1.55em}
+  .library-tabs {width:21.5em}
+  .library-tabs button {height:2.52em}
+  .library-figures {grid-template-rows:auto minmax(12em,1fr);gap:1.9svh}
+  .library-figures h3 {font-size:1em}
+  .guide-roster {gap:8px}
+  .guide-roster .ability-caption {display:none}
+  .guide-roster button::before,.guide-roster button::after {bottom:2.2em}
+  .guide-roster strong {font-size:1em;justify-self:center}
+  .learning .guide-roster [data-guide] {padding-bottom:.3em}
+  .guide-roster .piece-art {height:calc(100% - 1em);bottom:.2em}
+  .guide-library .pass-badge {font-size:.66em}
+  .quick-info {padding:1.14em;gap:.8em}
+  .quick-info strong {font-size:1.65em}
+  .quick-steps button {padding:.54em}
+  .quick-go {--action:2.8em}
+}
+@media(max-height:490px) and (orientation:landscape) and (min-width:520px) {
+  .learning :is(.piece-guide,.pass-course) {gap:1.95svh;font-size:12px;--action:clamp(30px,9svh,39px);padding-block:1.55svh 3.15svh}
+  .course-head {padding:0;gap:.5em;height:clamp(32px,9svh,42px);color:var(--ink);background:none;box-shadow:none}
+  .course-head::before,.course-head img {display:none}
+  .course-head :is(h2,h3) {position:static;text-shadow:none;font-size:1.26em;align-self:center}
+  .course-head h2 {flex:1;text-align:center}
+  .lesson-audio {order:3}
+  .course-message,.guide-copy {padding:.46em .65em;font-size:1.04em;line-height:1.25;min-height:0}
+  .pass-modes button {height:2em}
+  .film-track {height:1.4em}
+  .guide-current h4 {font-size:1.02em}
+}
+@media(min-width:941px), (min-width:520px) and (orientation:landscape) {
+  .learning .guide-roster [data-guide] {
+    grid-template:1fr auto 1fr / 36% minmax(0,1fr);padding:0 .55em 0 0;column-gap:5%;
+  }
+  .guide-roster button::before,.guide-roster button:not(.mastered)::after {
+    inset:0 65% 0 0;border-radius:0 .6em .6em 0
+  }
+  .guide-roster .piece-art {grid-area:1/1/4/2;height:86%;bottom:0}
+  .guide-roster strong {grid-area:2/2}
+  .guide-roster strong::after {display:none}
+  .guide-roster .ability-caption {grid-area:3/2;line-height:1.18}
+  .guide-roster .pass-badge {position:static;grid-area:1/2;align-self:end;margin-bottom:.28em}
+  .guide-roster button.mastered::after {left:auto;right:.42em}
+}
+@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+  .learning .guide-library {padding:calc(9px + env(safe-area-inset-top)) 4vw max(15px,env(safe-area-inset-bottom));font-size:var(--control)}
+  .library-inner {gap:1.65svh}
+  .library-head {display:grid;grid-template-columns:1fr;justify-items:center;padding:0;gap:1.38svh}
+  .library-head h2 {height:42px;line-height:42px;font-size:1.5em}
+  .library-tabs {width:100%;max-width:35em}
+  .library-tabs button {height:2.65em}
+  .library-figures {grid-template-rows:auto minmax(18em,1fr);gap:1.4svh}
+  .library-figures h3 {font-size:1.08em}
+  .guide-roster {grid-template:repeat(7,minmax(0,1fr))/repeat(2,minmax(0,1fr));gap:1svh 2.6vw}
+  .guide-roster [data-guide]:last-child:nth-child(odd) {grid-column:span 2}
+  .learning .guide-roster [data-guide] {grid-template-rows:minmax(0,1fr) auto;justify-items:center;padding:0 .2em .3em}
+  .guide-roster .ability-caption,.guide-roster strong::after {display:none}
+  .guide-roster strong {font-size:clamp(12px,3.56vw,18px);line-height:1.36}
+  .guide-roster button::before,.guide-roster button::after {bottom:clamp(24px,7vw,34px)}
+  .guide-roster .piece-art {height:calc(100% - .4em);bottom:.14em;width:75%}
+  .guide-roster [data-guide=grebzberger] .piece-art {translate:11% 0}
+  .guide-library .pass-badge {font-size:.68em}
+  .quick-start {grid-template-columns:1fr;margin:auto;max-width:540px}
+  .quick-scene {height:clamp(122px,26svh,320px)}
+  .quick-info {gap:1em;padding:1.35em}
+  .quick-info strong {font-size:1.7em}
+  .quick-steps button {font-size:.89em;flex:1;padding:.67em 0}
+  .game-setup.learning {
+    --lesson-space:clamp(245px,38svh,345px);
+    --board:min(100vw - 18px,58svh,100svh - var(--reserve) - var(--lesson-space));
+  }
+  .game-setup.learning:has(.piece-guide:not([hidden])) {--lesson-space:clamp(229px,35svh,295px)}
+  .learning .army-preview {width:var(--board-size,var(--board))}
+  .learning :is(.pass-course,.piece-guide) {
+    font-size:var(--control);grid-area:2/1;position:static;width:min(92vw,560px);min-width:0;
+    padding:0;margin:12px 0 0;gap:clamp(8px,1.48svh,18px);overflow:visible;
+    --action:clamp(40px,5.7svh,54px);height:var(--lesson-space);
+  }
+  .course-head {
+    position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(4vw + 51px);right:4vw;
+    padding:0;gap:.6em;height:42px;box-shadow:none;background:none;color:var(--ink);
+  }
+  .course-head::before {display:none}
+  .learning .guide-back,.learning .lesson-audio {height:40px;width:40px;flex:none}
+  .course-head :is(h2,h3) {flex:1;position:static;text-shadow:none;text-align:center;align-self:center;font-size:clamp(16px,4.6vw,21px)}
+  .guide-heading .lesson-hero {position:static;height:39px;width:40px;filter:drop-shadow(0 2px 1px #19385045)}
+  .course-head h2+img {display:none}
+  .lesson-audio {order:3}
+  .pass-modes button {height:2.32em}
+  .course-message,.guide-copy {border-radius:1em;padding:.64em .86em;font-size:1em;line-height:1.31}
+  .course-message {min-height:4.25em}
+  .learning .course-reaction svg {width:1.65em}
+  .film-track {height:1.7em;margin:-.6em 3.55em .42em}
+  .guide-copy {font-size:1.01em;line-height:1.39}
+  .guide-topic {grid-template-columns:2.8em 1fr 2.8em}
+  .guide-try {font-size:.94em}
+  .guide-try svg {width:1.5em}
+}
+@media(max-width:519px) and (max-height:730px) {
+  .learning :is(.pass-course,.piece-guide) {gap:8px;font-size:14px}
+  .pass-modes button {height:2.1em}
+  .course-message {font-size:.98em;min-height:3.8em;padding:.48em .74em}
+  .guide-copy {font-size:.97em;line-height:1.28}
+  .film-track {height:1.36em;margin-bottom:.31em}
+  .quick-info {gap:.85em;padding:1em}
+  .quick-steps button {font-size:.82em}
+}
+@media(max-width:365px) {
+  .library-figures {grid-template-rows:auto minmax(216px,1fr)}
+  .library-tabs button {font-size:.91em}
+  .guide-library .pass-badge {font-size:9px}
+  .game-setup.learning:has(.piece-guide:not([hidden])) {--lesson-space:241px}
+}
+
+.learning.quiet-lessons :is(.guide-library,.pass-course,.piece-guide,.lesson-promo) *,
+.learning.quiet-lessons *::before,.learning.quiet-lessons *::after,.learning.quiet-lessons .lesson-target,
+.learning.quiet-lessons .piece-guide,.learning.quiet-lessons .pass-course,
+.learning.quiet-lessons .lesson-arena .chessman.chosen img {
+  animation:none!important;transition:none!important
+}
+@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+  .library-head {position:static;animation:none}
+}
+@media(max-height:490px) and (min-width:520px) and (orientation:landscape) {
+  .library-head {gap:.5em}
+  .library-tabs {width:min(21.5em,45vw)}
+}
+
+
+.learning button.auto-next {position:relative}
+.learning:not(.quiet-lessons) button.auto-next::after {
+  content:"";position:absolute;inset:auto 10% 6% 10%;height:3px;
+  background:#075b4b80;border-radius:4px;pointer-events:none;transform-origin:left;
+  animation:lesson-countdown 3s linear forwards;
+}
+@keyframes lesson-countdown {to {transform:scaleX(0)}}
+
+/* Keep exercise navigation aligned with the chapter controls. */
+.learning :is(.task-prev,.task-next,.guide-topic button) {
+  --nudge:.18em;
+  transition:opacity .23s,translate .24s var(--ease),scale .24s var(--pop),box-shadow .24s;
+}
+.learning :is(.task-prev,[data-step="-1"]) {--nudge:-.18em}
+.learning :is(.task-prev,.task-next) svg {width:1.6em;stroke-width:2.7}
+.learning .course-actions :is(.task-prev,.task-next):disabled,
+.learning .guide-topic button:disabled {opacity:.4}
+.learning:not(.quiet-lessons) :is(.task-prev,.task-next,.guide-topic button):enabled {
+  animation:lesson-arrow-in .32s var(--pop) backwards;
+}
+@keyframes lesson-arrow-in {from {opacity:.45;scale:.78}}
+@media(hover:hover) {
+  .learning :is(.task-prev,.task-next,.guide-topic button):enabled:hover svg {translate:var(--nudge) 0}
+}
+.learning .course-actions .course-go {gap:.35em;line-height:1.1}
+.learning .course-actions .course-go span {min-width:0}
+@media (max-width:360px), (min-width:520px) and (max-width:940px) and (orientation:landscape) {
+  .learning .course-actions {gap:.45em}
+  .learning .course-actions .course-go {padding-inline:.3em}
+  .learning .course-actions .course-go svg {width:1.34em}
+}
+
+.learning .course-actions:has(.course-go[hidden]) :is(.task-prev,.task-next) {flex:1}
+
+/* In practice the instruction is the main reading target, next to the board. */
+.learning :is(.pass-course[data-mode=try] .course-message,.piece-guide .guide-copy) {
+  font-size:1.31em;font-weight:800;line-height:1.34;letter-spacing:-.018em;
+  padding:.84em .9em;border-radius:1em;text-wrap:pretty;
+  color:white;background:linear-gradient(115deg,#143665,#225594);
+  box-shadow:inset 0 2px #ffffff20,0 4px #0b2855,0 9px 18px #163c7121;
+  border:0;
+}
+.learning .pass-course[data-mode=try] .course-message {min-height:5.3em}
+.learning .pass-course[data-mode=try] .course-message em {color:#8df1ff}
+.learning .pass-course[data-mode=try][data-tone=error] .course-message {
+  color:#632d05;background:#ffebaf;box-shadow:0 4px #e8b342;
+}
+.learning :is(.pass-course[data-mode=try][data-tone=good] .course-message,.piece-guide[data-phase=done] .guide-copy) {
+  color:#05402e;background:#b6f7da;box-shadow:0 4px #5bc297;
+}
+.learning .pass-course[data-mode=try][data-tone=good] .course-message em {color:#086247}
+.learning.reading-task:not(.quiet-lessons) .lesson-audio[aria-pressed=true] svg path:last-child {
+  animation:practice-sound .84s ease-in-out infinite alternate;transform-origin:55% center
+}
+@keyframes practice-sound {from {opacity:.52;scale:.82} to {opacity:1;scale:1.09}}
+@media(max-width:519px),(max-width:940px) and (orientation:portrait) {
+  .learning .guide-heading .lesson-hero {display:none}
+  .learning :is(.pass-course[data-mode=try] .course-message,.piece-guide .guide-copy) {
+    font-size:clamp(16px,min(4.5vw,2.32dvh),21px);line-height:1.27;padding:.65em .8em;
+  }
+  .learning .pass-course[data-mode=try] .course-message {min-height:4.25em}
+}
+@media(max-height:730px) and (orientation:portrait) {
+  .learning :is(.pass-course[data-mode=try] .course-message,.piece-guide .guide-copy) {
+    font-size:clamp(15px,4.3vw,17px);line-height:1.22;padding:.51em .68em;
+  }
+}
+@media(max-height:665px) and (orientation:landscape) {
+  .learning :is(.pass-course[data-mode=try] .course-message,.piece-guide .guide-copy) {
+    font-size:1.16em;line-height:1.22;padding:.52em .66em;
+  }
+  .learning .pass-course[data-mode=try] .course-message {min-height:0}
+}
+
+@media(max-width:365px) and (max-height:650px) {
+  .lobby .game-setup.learning:has(.piece-guide:not([hidden])) {--lesson-space:207px}
+  .game-setup.learning .piece-guide {gap:5px}
+  .learning .piece-guide .guide-copy {font-size:14.5px;padding:.4em .55em}
+  .learning .guide-try {line-height:1.1}
+  .learning .guide-try svg {width:1.24em}
+}
+
+/* Keep the same card size on the last desktop row, even with one piece. */
+@media(min-width:941px), (min-width:520px) and (orientation:landscape) and (pointer:fine) {
+  .learning .library-figures {grid-template-rows:auto auto;flex:none;padding-bottom:14px}
+  .learning .guide-roster {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .learning .guide-roster {grid-template-rows:none;grid-auto-rows:clamp(110px,17.7svh,210px)}
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs><path id="sight" d="M7 28V15Q7 7 15 7H28M72 7H85Q93 7 93 15V28M93 72V85Q93 93 85 93H72M28 93H15Q7 93 7 85V72"/></defs>
+  <use href="#sight" stroke="#fff" stroke-width="10"/>
+  <use href="#sight" stroke="#fa2944" stroke-width="6"/>
+</svg>

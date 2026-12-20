@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="512" height="512" stroke="#1b1919" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="jelly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".25" stop-color="#5b5959"/>
+      <stop offset=".58" stop-color="#435951"/>
+      <stop offset="1" stop-color="#20a765"/>
+    </linearGradient>
+  </defs>
+  <path fill="#5b5959" d="M49 218Q47 186 69 181L81 177L87 158H153L159 177L171 181Q193 186 191 218Z"/>
+  <path stroke="none" fill="#403f40" d="M138 179Q163 184 159 213H186Q187 187 165 184L151 174Z"/>
+  <path fill="url(#jelly)" d="M64 83Q69 58 94 58H146Q171 58 176 83L190 130C214 159 191 188 155 167C143 187 97 187 85 167C49 188 26 159 50 130Z"/>
+  <path stroke="none" fill="#122a27" opacity=".44" d="M131 63H147Q167 63 172 85L186 132Q211 181 158 163L148 89Q159 161 110 175Q143 181 154 162L145 87Q142 69 131 63Z"/>
+  <path fill="none" stroke-width="7" d="M85 167Q74 156 81 134L91 93M155 167Q166 156 159 134L149 93"/>
+  <path fill="none" stroke="#9fd5b6" stroke-width="8" d="M63 129L73 96"/>
+  <path fill="none" stroke="#90b69f" stroke-width="6" d="M101 142L105 119"/>
+  <circle cx="59" cy="144" r="4.5" fill="#a4ecc1" stroke="none"/>
+  <path fill="none" d="M119 40Q120 20 144 15" stroke-width="8"/>
+  <path fill="#64da79" stroke-width="7" d="M130 28Q151 16 168 36Q142 46 130 28Z"/>
+  <circle cx="120" cy="48" r="21" fill="#f54e38"/>
+  <path stroke="none" fill="#cf302b" d="M128 33Q142 52 116 65Q127 68 135 56Q142 43 128 33Z"/>
+  <circle stroke="none" cx="114" cy="42" r="5" fill="#ffedda"/>
+</svg>

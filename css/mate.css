@@ -1,0 +1,97 @@
+/* The diagram is independent of the moving pieces and never catches taps. */
+.squares [data-mate] {cursor:pointer}
+.squares [data-mate=danger] {
+  background-color:#ff82799e;
+  box-shadow:inset 0 0 0 .27cqw #c02d3945;
+}
+.squares [data-mate=king] {background-color:#ff7069;box-shadow:inset 0 0 0 .4cqw #b61f38}
+.squares [data-mate=blocked] {background-color:#48618624}
+.squares [data-mate][aria-pressed=true] {box-shadow:inset 0 0 0 .65cqw white,inset 0 0 0 1cqw #173859}
+.mate-map {
+  position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;
+  color:#c73140;fill:currentColor;stroke-linecap:round;stroke-linejoin:round;
+  filter:drop-shadow(0 .2cqw .22cqw #61142540);
+}
+.mate-map [data-target] {transition:opacity .18s ease}
+.mate-map .muted {opacity:.08}
+.mate-map .mate-king {color:#a60c2d}
+.mate-line,.mate-route {fill:none;stroke:currentColor;stroke-width:8}
+.mate-route {stroke-dasharray:10 13}
+.mate-head,.mate-map circle {stroke:white;stroke-width:2.8;paint-order:stroke}
+.mate-lock circle {fill:#274563}
+.mate-lock path {stroke:white;stroke-width:3;fill:none}
+.mate-lock rect {fill:white}
+.arena:has(.mate-map)>.move-badge {display:none}
+.arena>.mate-detail {
+  position:absolute;z-index:6;top:2.5%;left:50%;translate:-50% 0;
+  width:max-content;max-width:95%;pointer-events:none;
+  display:flex;align-items:center;gap:.7em;padding:.65em .95em .65em .65em;
+  border-radius:1em;background:#112e50f7;color:white;box-shadow:0 4px 14px #112a4b38;
+  font-size:clamp(13px,2.6cqw,18px);line-height:1.35;font-weight:650;text-wrap:pretty;
+}
+.mate-detail:empty {display:none}
+.mate-detail.below {top:auto;bottom:2.5%}
+.mate-tip:has(.mate-detail:not(:empty))>span:first-child {display:none}
+.mate-tip .mate-detail:not(:empty) {
+  display:flex;gap:.6em;align-items:center;justify-content:center;
+  color:#17395c;text-align:left;line-height:1.24;
+}
+.mate-tip .mate-detail strong {background:#17395c;color:white}
+.mate-detail strong {
+  display:grid;place-items:center;background:white;color:#18395f;
+  border-radius:.65em;min-width:2.35em;height:2.35em;font-weight:800;
+}
+.mate-tip {
+  color:#405d7d;line-height:1.38;text-wrap:balance;text-align:center;
+  font-size:clamp(13px,1.12vw,18px);font-weight:650;
+}
+.loss-panel .mate-tip {margin:.75em 6% 0}
+.mate-tip {height:4.25em;display:grid;place-items:center}
+.loss-panel:has(.mate-tip) .loss-actions {margin-top:2.6cqh}
+.game-room:has(.mate-result[open]) .scores {visibility:hidden}
+.in-game .mate-result {
+  position:absolute;inset:0 0 0 auto;margin:0;width:var(--panel);height:100%;max-height:100%;
+  border-radius:0;box-shadow:none;z-index:2;
+}
+.mate-result .decision {min-height:100%;justify-content:safe center;padding:1.2em}
+.mate-result .decision button {font-weight:750}
+.mate-result .decision>p:first-of-type {color:#ae1933;font-weight:800;margin:0}
+.mate-result .decision .mate-tip {font-size:clamp(13px,1.12vw,18px)}
+@container (max-height:310px) {
+  .loss-panel .mate-tip {display:none}
+}
+@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+  .in-game .scores .mate-tip {
+    visibility:visible;position:absolute;top:calc(var(--above-board,var(--rim)) - 55px);
+    left:var(--pad);width:var(--page);height:48px;display:grid;place-items:center;padding-inline:8px;
+    background:#fff1ed;color:#942942;border-radius:15px;
+    font-size:clamp(13px,3.75vw,17px);font-weight:780;
+  }
+  .in-game .scores:has(.mate-tip) .moves {visibility:hidden}
+  .game-room:has(.mate-result[open]) .scores {visibility:visible}
+  .game-room:has(.mate-result[open]) .player {visibility:hidden}
+  .in-game .mate-result {
+    position:relative;inset:auto;grid-area:2/1;align-self:stretch;
+    width:var(--page);height:auto;margin:4px auto;padding:0;border-radius:15px;
+    background:white;
+  }
+  .in-game .mate-result .decision {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;
+    padding:4px 6px;gap:5px;
+  }
+  .in-game .mate-result .decision h2 {grid-column:1/-1;font-size:clamp(15px,4.2vw,20px)}
+  .in-game .mate-result .decision p {display:none}
+  .in-game .mate-result .decision button {
+    min-height:clamp(34px,var(--rim) - var(--bar) - var(--foot) - 46px,48px);
+    font-size:clamp(13px,3.7vw,16px);border-radius:12px;line-height:1.12;
+  }
+  .in-game .mate-result .decision .inspect {background:#edf4ff}
+}
+@scope (:root[data-motion="full"]) {
+  .mate-map {animation:mate-in .2s ease-out var(--arrival) backwards}
+  .mate-line {stroke-dasharray:1;animation:mate-draw .32s var(--ease) var(--arrival) backwards}
+  .mate-head,.mate-lock {animation:mate-in .16s ease-out calc(var(--arrival) + .19s) backwards}
+  .mate-detail:not(:empty),.mate-tip {animation:mate-in .18s ease-out}
+  @keyframes mate-in {from{opacity:0}}
+  @keyframes mate-draw {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}

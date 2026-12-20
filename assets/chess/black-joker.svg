@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="512" height="512" fill="none" stroke="#17171d" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+ <path fill="#545456" d="M59 112Q92 146 60 188L180 188Q148 143 181 112Z"/>
+ <path stroke="none" fill="#333338" d="M132 124Q139 164 108 184H172Q150 151 171 122Z"/>
+ <path fill="#545456" d="M42 222Q42 190 57 184C73 175 166 175 183 184Q198 192 198 222Z"/>
+ <path stroke="none" fill="#333338" d="M150 183Q181 187 170 218H194Q194 198 181 188Q174 184 150 183Z"/>
+ <path stroke="#78787a" stroke-width="6" d="M61 199Q70 190 106 191"/>
+ <path fill="#ee3655" d="M55 116Q33 51 19 93C14 36 63 24 99 71L96 113Z"/>
+ <path fill="#b71844" stroke="none" d="M33 72Q62 69 88 98L65 113H57Q45 81 33 72"/>
+ <path stroke="#ff9d9b" stroke-width="6" d="M32 62Q51 42 77 70"/>
+ <path fill="#8251e2" d="M133 109C148 27 222 24 221 93Q202 54 181 115Z"/>
+ <path stroke="none" fill="#522daf" d="M148 97Q183 57 208 73Q192 76 178 111Z"/>
+ <path stroke="#c4a4ff" stroke-width="6" d="M157 76Q184 44 204 61"/>
+ <path fill="#8557ec" d="M82 112C82 30 114 2 163 29Q127 35 154 110Z"/>
+ <path fill="#ed3156" stroke="none" d="M111 102Q105 43 146 27Q123 41 148 105Z"/>
+ <path stroke="#baabff" stroke-width="6" d="M95 82Q98 51 115 36"/>
+ <path fill="#ffbf31" d="M57 112C59 99 177 99 182 112L175 130Q121 121 65 130Z"/>
+ <path stroke="#fff3ae" stroke-width="5" d="M72 115Q99 110 138 112"/>
+ <path fill="#f42a52" d="M120 136L133 152L120 169L107 152Z" stroke-width="6"/>
+ <path fill="#ff92a5" stroke="none" d="M120 141L120 153H111Z"/>
+ <g transform="translate(19 101)"><circle r="14" fill="#ffbe32" stroke-width="6"/><path stroke="#fff1a2" stroke-width="4" d="M-8 -2Q-6 -8 0 -8"/><path d="M0 5V12" stroke-width="5"/><circle r="3.5" cy="4" fill="#17171d" stroke="none"/></g><g transform="translate(221 101)"><circle r="14" fill="#ffbe32" stroke-width="6"/><path stroke="#fff1a2" stroke-width="4" d="M-8 -2Q-6 -8 0 -8"/><path d="M0 5V12" stroke-width="5"/><circle r="3.5" cy="4" fill="#17171d" stroke="none"/></g><g transform="translate(165 30)"><circle r="14" fill="#ffbe32" stroke-width="6"/><path stroke="#fff1a2" stroke-width="4" d="M-8 -2Q-6 -8 0 -8"/><path d="M0 5V12" stroke-width="5"/><circle r="3.5" cy="4" fill="#17171d" stroke="none"/></g>
+</svg>

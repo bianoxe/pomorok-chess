@@ -1,0 +1,167 @@
+.in-game .game-setup,.game-setup.replaying {
+  --eval-width:32px;
+  --eval-gap:4px;
+}
+.replaying .army-preview {overflow:visible}
+.evaluation-bar {
+  --night:linear-gradient(105deg,#28598d,#163c68 64%,#132d51);
+  --day:linear-gradient(105deg,#f4faff,#fff 54%,#dfedff);
+  --guard:15px;
+  --edge:50%;
+  position:absolute;inset:0 calc(100% + var(--eval-gap)) 0 auto;
+  width:var(--eval-width);border-radius:12px;overflow:hidden;pointer-events:none;
+  background:var(--night);color:var(--ink);
+  box-shadow:0 3px 0 #96b4d4,0 6px 14px -5px #23467242;
+}
+.evaluation-bar[data-bottom=b] {background:var(--day)}
+.evaluation-bar::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;z-index:1;
+  background:linear-gradient(#ffc455b3,#ffc455b3) center / 100% 2px no-repeat;
+  box-shadow:inset 0 0 0 1px #12385f24,inset 0 1px 2px #ffffff59;
+}
+/* The gold notches stay at equality, above the moving score. */
+.eval-center {
+  position:absolute;z-index:3;top:50%;left:50%;translate:-50% -50%;
+  width:var(--eval-width);height:10px;filter:drop-shadow(0 0 1px #132b4c);
+}
+.eval-center::before,.eval-center::after {
+  content:"";position:absolute;top:0;left:0;width:5px;height:100%;
+  background:#ffca52;clip-path:polygon(0 0,100% 50%,0 100%);
+}
+.eval-center::after {left:auto;right:0;rotate:180deg}
+.evaluation-bar svg {
+  position:absolute;z-index:1;width:65%;left:17.5%;top:8px;
+  color:#f0f8ff;opacity:.9;transition:opacity .2s ease .22s;
+}
+.evaluation-bar.near-top svg:first-child,.evaluation-bar.near-bottom svg+svg {opacity:0;transition-delay:0s}
+.evaluation-bar svg+svg {top:auto;bottom:8px;transform:scaleX(-1)}
+.evaluation-bar[data-bottom=w] svg+svg,.evaluation-bar[data-bottom=b] svg:first-child {color:#214a79}
+/* Each pair of ticks lines up with a rank. */
+.evaluation-bar::before {
+  content:"";position:absolute;z-index:1;inset:6.25% 0;
+  background:linear-gradient(#7099bf99,#7099bf99) left center / 18% 100% no-repeat,
+    linear-gradient(#7099bf99,#7099bf99) right center / 18% 100% no-repeat;
+  mask:linear-gradient(transparent calc(50% - 1px),black calc(50% - 1px) calc(50% + 1px),transparent 0) 0 0 / 100% calc(100% / 7);
+}
+.eval-fill,.eval-cursor {
+  position:absolute;inset:0;
+  transform:translateY(clamp(var(--guard),var(--edge),100% - var(--guard)));
+  transition:transform .68s cubic-bezier(.23,.07,.18,1);
+}
+.eval-fill {background:var(--day)}
+.eval-cursor {z-index:2}
+.evaluation-bar[data-bottom=b] .eval-fill {background:var(--night)}
+.evaluation-bar span {
+  display:grid;place-items:center;position:absolute;left:50%;top:0;translate:-50% -50%;
+  width:var(--eval-width);height:24px;border-radius:9px;overflow:hidden;
+  background:linear-gradient(#96f8d7,#67e9b8);color:#0e3a44;
+  box-shadow:0 2px 0 #319c89,0 4px 9px #14365d33,0 -4px 14px #76f1c345,inset 0 1px 0 #defff5;
+  font-size:12px;letter-spacing:-.045em;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;
+}
+.evaluation-bar span::after {
+  content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(115deg,transparent 24%,#fff7 43%,#fff2 45% 49%,#fff6 51%,transparent 66%);
+}
+.evaluation-bar span.compact {font-size:10px}
+@scope (:root[data-motion="reduced"]) {
+  .eval-fill,.eval-cursor {transition-duration:.48s}
+}
+@media(min-width:941px) {
+  /* Use the inset of the controls, leaving the original board geometry untouched. */
+  .in-game .nav-stack .duel-tools {right:18px;left:-4px}
+  .lobby:has(.replaying) .nav-stack {margin-right:18px}
+  .lobby:has(.replaying) .sidebar .idea {right:calc(var(--inset) + 18px)}
+}
+@media(max-width:940px) {
+  .in-game .game-setup,.game-setup.replaying {--eval-width:20px;--eval-gap:2px}
+  .evaluation-bar {--guard:19px;border-radius:7px}
+  .evaluation-bar span {width:34px;height:19px;rotate:90deg;font-size:12px;border-radius:7px}
+  .evaluation-bar svg {top:5px}
+  .evaluation-bar svg+svg {top:auto;bottom:5px}
+}
+@media(max-width:940px) and (orientation:portrait) {
+  .in-game .game-setup,.game-setup.replaying {
+    --eval-width:22px;--eval-gap:3px;
+    --above-board:calc(var(--rim) - var(--eval-width) - var(--eval-gap));
+  }
+  .evaluation-bar {
+    --guard:20px;inset:auto 0 calc(100% + var(--eval-gap));width:auto;height:var(--eval-width);
+    box-shadow:0 2px 0 #96b4d4,0 2px 6px #23467242;
+  }
+  .evaluation-bar::before {
+    inset:0 6.25%;
+    background:linear-gradient(#7099bf99,#7099bf99) center top / 100% 18% no-repeat,
+      linear-gradient(#7099bf99,#7099bf99) center bottom / 100% 18% no-repeat;
+    mask:linear-gradient(90deg,transparent calc(50% - 1px),black calc(50% - 1px) calc(50% + 1px),transparent 0) 0 0 / calc(100% / 7) 100%;
+  }
+  .evaluation-bar::after {background-size:2px 100%}
+  .eval-center {rotate:90deg}
+  .evaluation-bar svg,.evaluation-bar svg+svg {
+    width:15px;inset:50% 7px auto auto;translate:0 -50%;transform:scaleX(-1);
+  }
+  .evaluation-bar svg+svg {left:7px;right:auto;transform:none}
+  .eval-fill,.eval-cursor {
+    transform:translateX(calc(-1 * clamp(var(--guard),var(--edge),100% - var(--guard))));
+  }
+  .evaluation-bar span {left:100%;top:50%;rotate:none;height:21px;width:38px}
+}
+@media(min-width:520px) and (max-width:940px) and (orientation:landscape) {
+  .in-game .duel-tools {
+    width:clamp(39px,(100vw + var(--rail) - var(--panel) - var(--board))/2 - var(--eval-width) - var(--eval-gap) - 16px,216px);
+  }
+}
+.move-badge {
+  display:inline-grid;place-items:center;position:relative;flex:none;
+  width:1.24em;aspect-ratio:1;border-radius:50%;color:white;
+  background:linear-gradient(#ffffff15,#00000008),var(--badge);
+  box-shadow:inset 0 -1px 0 #132b4b29,0 1px 2px #11386522;
+  pointer-events:none;
+}
+.move-badge svg,.replay .move-badge svg {
+  width:100%;height:100%;fill:white;stroke:white;stroke-width:1.15;
+  stroke-linejoin:round;filter:drop-shadow(0 1px 0 #1025413d);
+}
+.arena>.move-badge {
+  position:absolute;z-index:3;translate:-50% -50%;width:4.75%;
+  box-shadow:0 0 0 .27cqw var(--rim-color,white),0 .4cqw .7cqw #14294555,inset 0 -.2cqw 0 #112c472a;
+  transition:opacity .14s;
+}
+.arena>.move-badge[data-side=b] {--rim-color:#20344b}
+.arena:has(.selected,.held,.recommended)>.move-badge {opacity:.28}
+.scoresheet b,.replay-moves button {
+  display:flex;align-items:center;justify-content:center;gap:.36em;
+  min-width:0;overflow-wrap:anywhere;
+}
+.scoresheet b[role=button] {cursor:pointer}
+@scope (:root[data-motion="full"]) {
+  .move-badge {animation:badge-pop .26s ease-out backwards}
+  .arena>.move-badge {animation:badge-pop .39s ease-out var(--arrival) backwards}
+  .arena>[data-grade=blunder],.arena>[data-grade=mistake] {animation-name:badge-shake}
+  .arena>:is([data-grade=great],[data-grade=best],[data-grade=brilliant])::before {
+    content:"";position:absolute;inset:-6%;border-radius:50%;border:.36cqw solid var(--badge);
+    animation:badge-ring .53s ease-out calc(var(--arrival) + .09s) both;
+  }
+  .arena>[data-grade=brilliant]::after {
+    content:"";position:absolute;inset:-62%;background:repeating-conic-gradient(white 0 5deg,transparent 5deg 45deg);
+    mask:radial-gradient(transparent 44%,black 46% 59%,transparent 62%);
+    animation:badge-ring .7s ease-out calc(var(--arrival) + .16s) both;
+  }
+  @keyframes badge-pop {
+    from {opacity:0;transform:scale(.35) rotate(-18deg)}
+    46% {opacity:1;transform:scale(1.16) rotate(5deg)}
+    72% {transform:scale(.95) rotate(-2deg)}
+    to {transform:none}
+  }
+  @keyframes badge-shake {
+    from {opacity:0;transform:scale(1.55)}
+    28% {opacity:1;transform:scale(.92) rotate(-10deg)}
+    46%,78% {transform:translateX(6%) rotate(6deg)}
+    62% {transform:translateX(-6%) rotate(-6deg)}
+    to {transform:none}
+  }
+  @keyframes badge-ring {
+    from {opacity:0;transform:scale(.72)}
+    24% {opacity:.95}
+    to {opacity:0;transform:scale(1.78)}
+  }
+}

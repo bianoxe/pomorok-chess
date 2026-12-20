@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="480" height="480" stroke="#191921" stroke-linecap="round" stroke-linejoin="round" stroke-width="8">
+  <style>
+    #rook,#bishop {display:none}
+    #rook:target,#bishop:target {display:inline}
+    #rook:target~#knight,#bishop:target~#knight {display:none}
+  </style>
+  <path fill="#fffdf6" d="M74 121h92c-10 24-9 44 9 67H65c18-23 19-43 9-67Z"/>
+  <path fill="#c7c7d1" stroke="none" d="M85 146h70l8 36H99q37-4 42-17l-59-4Z"/>
+  <path fill="#fffdf6" d="M43 221q1-31 21-37 56-9 112 0 20 6 21 37Z"/>
+  <path fill="#c7c7d1" stroke="none" d="M153 186q35 0 39 31h-25q4-17-14-31Z"/>
+  <path d="M62 205q6-13 28-11" stroke="#fff" stroke-width="6" fill="none"/>
+  <path fill="#ffad31" d="m120 11 19 20 29-8 5 29 28 8-10 27 17 22-26 14-1 29-30-1-14 21-17-8-17 8-14-21-30 1-1-29-26-14 17-22-10-27 28-8 5-29 29 8Z"/>
+  <circle cx="120" cy="93" r="67" fill="#ffdf56" stroke-width="7"/>
+  <circle cx="120" cy="93" r="54" fill="#fffdf6" stroke-width="6"/>
+  <path d="M89 45q18-12 39-10" stroke="#fff7be" fill="none" stroke-width="6"/>
+  <g stroke="#171925" fill="#171925" stroke-width="5">
+    <g id="rook">
+      <path d="M91 64h12v12h11V64h12v12h11V64h12v21l-11 7 3 22 8 6v6H91v-6l8-6 3-22-11-7Z"/>
+      <path d="M103 92h34m-36 20h38" stroke="#fffdf6" stroke-width="4"/>
+    </g>
+    <g id="bishop">
+      <circle cx="120" cy="62" r="6"/>
+      <path d="M120 68q-35 27-16 42h32q19-15-16-42Zm-19 50h38l10 9H91Z"/>
+      <path d="m137 75-18 19" stroke="#fffdf6" stroke-width="7"/>
+    </g>
+    <g id="knight">
+      <path d="m103 75 5-17 13 9q26 10 25 55h-44q3-11 15-24l-22 8-8-12Z"/>
+      <circle cx="108" cy="84" r="4" stroke="none" fill="#fffdf6"/>
+      <path d="M99 125h49" stroke-width="7"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="512" height="512" fill="#fdfbfa" stroke="#191818" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+  <style>#blade-only:target ~ #stand, #stand-only:target ~ #blade {display:none}</style>
+  <g id="blade-only"/><g id="stand-only"/>
+  <g id="blade">
+  <path d="M101 17Q108 31 108 40Q125 34 148 19Q147 35 141 43Q159 46 186 44Q178 57 169 61Q183 73 207 85Q193 92 184 92Q190 109 205 132Q189 131 181 125Q178 143 180 170Q167 162 163 153Q151 167 139 191Q132 177 132 168Q115 174 92 189Q93 173 99 165Q81 162 54 164Q62 151 71 147Q57 135 33 123Q47 116 56 116Q50 99 35 76Q51 77 59 83Q62 65 60 38Q73 46 77 55Q89 41 101 17Z"/>
+  <path fill="#dcdada" stroke="none" d="M154 52A62 62 0 1 1 68 138A68 68 0 0 0 154 52Z"/>
+  <path fill="none" stroke-width="6" d="M69 99Q73 65 106 55M171 109Q167 143 134 153"/>
+  <circle cx="120" cy="104" r="29" fill="#b1b4bb" stroke-width="7"/>
+  <circle cx="120" cy="104" r="12" stroke-width="6"/>
+  <path fill="none" stroke="#fff" stroke-width="6" d="M84 110Q82 94 91 83"/>
+  </g>
+  <g id="stand">
+  <path d="M71 187L83 166Q120 173 157 166L169 187"/>
+  <path d="M42 215Q44 188 65 184Q120 179 175 184Q196 188 198 215Z"/>
+  <path fill="#dcdada" stroke="none" d="M158 187Q174 193 177 211H193Q189 186 158 187"/>
+  <path fill="none" stroke="#fff" stroke-width="6" d="M62 201Q67 194 89 194"/>
+  </g>
+</svg>

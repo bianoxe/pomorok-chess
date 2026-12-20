@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 260" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="fade" x2=".02" y2="1">
+      <stop stop-color="#6498ce"/><stop offset=".94" stop-color="#bdddf8"/>
+    </linearGradient>
+    <linearGradient id="bank" x2="0" y2="1">
+      <stop stop-color="#5989c3"/><stop offset="1" stop-color="#87b5e7"/>
+    </linearGradient>
+    <path id="pine" d="M0-100-5-74-3-75-10-56-6-58-15-36-9-39-20-14-14-18-24 0H22L11-22 18-18 8-42 13-39 6-58 9-56 3-77 5-74Z"/>
+    <g id="grove">
+      <use href="#pine" transform="scale(.75 .87)"/>
+      <use href="#pine" transform="translate(17 5) scale(.46 .44)"/>
+      <use href="#pine" transform="translate(28 8) scale(.44 .62)"/>
+      <use href="#pine" transform="translate(46 15) scale(.8 1)"/>
+      <use href="#pine" transform="translate(68 18) scale(.56 .57)"/>
+      <use href="#pine" transform="translate(83 28) scale(.72 .76)"/>
+      <use href="#pine" transform="translate(99 30) scale(.6 .54)"/>
+      <use href="#pine" transform="translate(111 33) scale(.4 .43)"/>
+    </g>
+    <g id="wood">
+      <use href="#grove"/>
+      <use href="#grove" transform="translate(126 39) scale(.85 .83)"/>
+      <use href="#grove" transform="translate(226 61) scale(.52 .5)"/>
+      <use href="#grove" transform="translate(287 75) scale(.65 .69)"/>
+      <use href="#grove" transform="translate(361 94) scale(.47 .43)"/>
+      <use href="#grove" transform="translate(414 106) scale(.4 .34)"/>
+    </g>
+  </defs>
+  <g fill="#90b9e7">
+    <use href="#wood" transform="translate(0 98) scale(.68 .67)"/>
+    <use href="#wood" transform="translate(258 161) scale(.5 .41)"/>
+    <use href="#wood" transform="translate(1600 68) scale(-.88 .86)"/>
+    <use href="#wood" transform="translate(1210 158) scale(-.5 .4)"/>
+  </g>
+  <path fill="url(#fade)" d="M0 76Q224 159 348 167T641 225Q991 207 1239 136T1600 47V260H0Z"/>
+  <path fill="#ecf7ff" opacity=".45" d="M0 177Q453 214 694 210T1600 144V260H0Z"/>
+  <g fill="#6898d1">
+    <use href="#wood" transform="translate(0 174) scale(1.05 1.03)"/>
+    <use href="#wood" transform="translate(1600 140) scale(-1.12 1.23)"/>
+  </g>
+  <path fill="url(#bank)" d="M0 152Q323 244 570 260H0ZM1600 113Q1279 220 991 260H1600Z"/>
+</svg>

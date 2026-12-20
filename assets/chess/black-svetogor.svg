@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="512" height="512" fill="none" stroke="#17171d" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+ <path fill="#545456" d="M59 112Q92 146 60 188L180 188Q148 143 181 112Z"/>
+ <path stroke="none" fill="#333338" d="M132 124Q139 164 108 184H172Q150 151 171 122Z"/>
+ <path fill="#545456" d="M42 222Q42 190 57 184C73 175 166 175 183 184Q198 192 198 222Z"/>
+ <path stroke="none" fill="#333338" d="M150 183Q181 187 170 218H194Q194 198 181 188Q174 184 150 183Z"/>
+ <path stroke="#78787a" stroke-width="6" d="M61 199Q70 190 106 191"/>
+ <path fill="#fff8e5" d="M65 110C23 95 5 55 15 18Q31 61 74 68Z"/>
+ <path fill="#e8b25a" stroke="none" d="M24 64Q39 81 60 83L55 101Q36 90 24 64Z"/>
+ <path fill="#ffcb45" d="M69 63Q48 74 48 107L64 112L84 71Z" stroke-width="7"/><g transform="translate(240 0) scale(-1 1)"><path fill="#fff8e5" d="M65 110C23 95 5 55 15 18Q31 61 74 68Z"/>
+ <path fill="#e8b25a" stroke="none" d="M24 64Q39 81 60 83L55 101Q36 90 24 64Z"/>
+ <path fill="#ffcb45" d="M69 63Q48 74 48 107L64 112L84 71Z" stroke-width="7"/></g>
+ <path fill="#536787" d="M58 107C60 17 180 17 182 107Z"/>
+ <path fill="#303c59" stroke="none" d="M125 41Q158 53 149 103L177 101Q171 47 125 41Z"/>
+ <path stroke="#a2bad4" stroke-width="8" d="M76 85Q83 61 101 56"/>
+ <path fill="#ffc431" d="M102 105L110 39Q120 32 130 39L138 105Z"/>
+ <path stroke="#ffea87" stroke-width="5" d="M115 47L110 89"/>
+ <path fill="#ffca44" d="M51 109Q52 101 62 100Q119 90 178 100Q189 101 189 109V127Q189 135 179 134Q119 124 61 134Q51 135 51 127Z"/>
+ <path fill="#e89321" stroke="none" d="M134 101Q177 104 185 108V129L134 123Z"/>
+ <path stroke="#fff09c" stroke-width="5" d="M62 109L94 105"/>
+ <path stroke-width="9" d="M70 119h.1M87 116h.1M153 116h.1M170 119h.1"/>
+ <path fill="#ffbf28" d="M105 115L111 153L120 162L129 153L135 115Z" stroke-width="7"/>
+ <path fill="#168cdc" d="M120 93L137 111L120 130L103 111Z" stroke-width="7"/>
+ <path fill="#74e6ff" stroke="none" d="M120 98L132 111H108Z"/>
+</svg>
