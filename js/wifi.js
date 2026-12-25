@@ -21,7 +21,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
   }
   const key='pomorok.online.v1';
   let channel=null,view='opponents',attempt=0,latestAuth,realtime,pendingQueue,lastArmy;
-  const pinLength=6;
+  const pinLength=3;
   const activeKey=key+'.active';
   const searchKey=key+'.search';
   const elapsed=search.querySelector('.search-elapsed'), estimate=search.querySelector('.search-estimate');
@@ -462,7 +462,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         enter('watch',token);
       } else {
         const code=new URL(location.href).searchParams.get('room');
-        if (/^[1-9][0-9]{5}$/.test(code || '')) {
+        if (/^[1-9][0-9]{2}$/.test(code || '')) {
           showFriends();
           show('join');
           pin.value=code;

@@ -686,15 +686,16 @@ function createSetup(lobby, gameSound, navigation) {
   const fillStatus=done.querySelector('.army-fill');
   function updateArmyStart() {
     const filled=model.cells.filter(Boolean).length;
+    const pawns=model.cells.slice(0,8).filter(Boolean).length;
     const over=armyCost(model.cells)>armyLimit;
-    const block=over?'budget':filled!==16?'cells':'';
+    const block=over?'budget':!readyArmy(model.cells)?'cells':'';
     if(preparation&&block&&!preparation.blocks.has(block)){
       preparation.blocks.add(block);
       window.demoLog?.emit('choice','armyBlock',block,filled);
     }
     done.disabled=!!preparation && !!block;
     fillStatus.hidden=!done.disabled && preparation?.side!=='b';
-    fillStatus.textContent=over?'Превышен бюджет':preparation?.side==='b'?'Чёрные · '+filled+'/16':'Заполни армию · '+filled+'/16';
+    fillStatus.textContent=over?'Превышен бюджет':!readyArmy(model.cells)?'Заполни пешек · '+pawns+'/8':preparation?.side==='b'?'Чёрные · '+filled+'/16':'Состав готов';
   }
   function prepareArmy(start,back=openMatch,side='w',white=null) {
     preparation={start,back,side,white,entered:window.demoLog?.activeMs,blocks:new Set(),committed:false};
@@ -714,14 +715,14 @@ function createSetup(lobby, gameSound, navigation) {
   }
   done.onclick=()=>{
     if (!preparation) return finishEditing();
-    if (!filledArmy(model.cells)||armyCost(model.cells)>armyLimit) return;
+    if (!readyArmy(model.cells)||armyCost(model.cells)>armyLimit) return;
     const {start,back,side,white}=preparation;
     const selected=model.cells.slice();
     preparation.committed=true;
     window.demoLog?.emit('choice','armyStart',armyCost(selected),preparation.side);
     const active=window.demoLog?.activeMs;
     if(active!=null&&preparation.entered!=null)window.demoLog.emit('choice','armyReadyMs',Math.max(0,active-preparation.entered),null);
-    if (start===startConfiguredGame && state.mode==='friend' && side==='w' && !filledArmy(template('b'))) {
+    if (start===startConfiguredGame && state.mode==='friend' && side==='w' && !readyArmy(template('b'))) {
       picks.w=model.current;
       prepareArmy(start,back,'b',selected);
       return;

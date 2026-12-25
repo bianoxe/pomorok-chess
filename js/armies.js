@@ -45,6 +45,8 @@ const armyFiles=['light','light','light','queens','kings','light','light','light
 const armyGroup=i=>armyGroups[i<8?'pawns':armyFiles[i-8]];
 const starterArmy=classicArmy.slice();
 const filledArmy=cells=>Array.isArray(cells) && cells.length===16 && cells.filter(Boolean).length===16;
+// Only the front rank must be fully staffed with pawns; the back rank may stay partly or fully empty.
+const readyArmy=cells=>Array.isArray(cells) && cells.length===16 && cells.slice(0,8).every(Boolean);
 const legacyStarter=[...Array(8).fill('pawn'),'rook','bishop','mezhnik','queen','king','mezhnik','bishop','rook'];
 
 function piecePrice(kind,previous,catalog=armyCatalog) {
@@ -251,4 +253,4 @@ function createArmies(catalog, initial) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports={randomArmy,armyCatalog,armyGroup,starterArmy,armyLimit,armyCost,piecePrice,filledArmy,armyPricingVersion};
+if (typeof module !== 'undefined') module.exports={randomArmy,armyCatalog,armyGroup,starterArmy,armyLimit,armyCost,piecePrice,filledArmy,readyArmy,armyPricingVersion};
