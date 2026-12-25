@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="#1b1c25" stroke="#15151d" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Coat and upturned collar -->
+  <path d="M16 101Q21 92 40 87L32 76 81 71 96 87 111 100Q98 119 65 121 31 120 16 101Z"/>
+  <path fill="#454451" stroke="none" d="M20 101 41 90 35 98 49 116Q29 111 20 101M86 114 98 94 107 101Z"/>
+  <!-- The brim casts a solid shadow across the brow. -->
+  <path d="M30 53 98 45 91 67 99 79 91 82 86 96 50 97 44 81 30 84 36 73 27 75Z"/>
+  <path fill="#e49754" stroke="none" d="M62 75 91 58 87 68 95 78 84 81 82 88 61 85 53 73Z"/>
+  <path fill="#ffce81" stroke="none" d="M82 71 91 77 82 79 72 74Z"/>
+  <path stroke="none" d="M48 62 90 57 76 73 63 78 55 75Z"/>
+  <path stroke="none" fill="#fff4bf" d="M59 69 78 65Q69 77 59 69Z"/>
+  <path stroke="none" d="M67 66h6v5h-6z"/>
+  <!-- Knotted neckerchief -->
+  <path fill="#b93224" d="M44 83 22 75 26 87 14 92Q29 101 48 91Z"/>
+  <path fill="#e94b2d" d="M42 80 66 83 93 76 90 92 69 119Q50 107 42 91Z"/>
+  <path fill="#922321" stroke="none" d="m46 89 25 7 16-9-9 15-10 13-6-6 10-8Z"/>
+  <path fill="#ff9654" stroke="none" d="m49 84 17 2 24-7-3 5-22 6Z"/>
+  <!-- Pinched felt crown and brass hatband -->
+  <path fill="#3d404b" d="M26 57 32 20Q34 10 47 14L62 18 81 10Q89 8 92 17L103 49Z"/>
+  <path stroke="none" d="m48 20 15 4 22-10 10 30-34 8 8-18Z"/>
+  <path fill="#676975" stroke="none" d="m33 42 4-22q2-4 9-2l9 4-11 1Z"/>
+  <path fill="#ac692c" d="M28 44Q59 46 98 34L103 48 26 58Z"/>
+  <path fill="#ffd274" stroke-width="3" d="m74 43 6-9 9 6-6 10Z"/>
+  <path fill="#33343e" d="M5 42Q31 60 96 44L121 32Q120 52 100 58 53 72 21 62 8 57 5 42Z"/>
+  <path stroke="none" fill="#14151c" d="M14 51Q48 64 114 42L104 54Q34 75 14 51Z"/>
+  <path fill="none" stroke="#76737a" stroke-width="3" d="M18 52Q38 60 71 53"/>
+</svg>

@@ -79,7 +79,7 @@
   .evaluation-bar svg {top:5px}
   .evaluation-bar svg+svg {top:auto;bottom:5px}
 }
-@media(max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .in-game .game-setup,.game-setup.replaying {
     --eval-width:22px;--eval-gap:3px;
     --above-board:calc(var(--rim) - var(--eval-width) - var(--eval-gap));

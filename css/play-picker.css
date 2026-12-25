@@ -1,0 +1,104 @@
+.lobby:not(.in-game) .game-setup:is([data-play-page="picker"],[data-play-page="match"],[data-play-page="army"],[data-play-page="online"]) {
+  & .open-nav {display:none}
+  & .play-back {
+    display:grid;place-items:center;position:absolute;z-index:3;
+    top:calc(var(--safe) + (var(--head) - var(--safe) - 44px)/2);left:var(--pad);
+  }
+  &:not(.editing) .play-back {
+    width:44px;height:44px;border-radius:15px;background:#ffffffef;color:#203d6b;
+    box-shadow:inset 0 2px white,0 4px 0 #537fb699,0 6px 12px #114c7726;
+  }
+  &:not(.editing) .play-back svg {width:24px;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;fill:none}
+}
+
+.lobby:not(.in-game) .game-setup:is([data-play-page=albums],[data-play-page=picker],[data-play-page=online]) {
+  overflow:clip;
+  background:linear-gradient(#a9dcff,#eaf7ff 60%,#c4e5ff);
+  &::before,& .match,& .board-well {display:none}
+  & :is(.open-nav,.phone-sound) {
+    color:#173c65;background:#ffffffeb;box-shadow:0 3px 7px #3159881c;
+  }
+}
+.lobby:not(.in-game) [data-play-page=picker] .play-picker {display:grid}
+.opponents {pointer-events:auto}
+.opponents [data-opponent=online] {
+  grid-column:1/-1;aspect-ratio:2.85;margin-block:-1.5cqw 3cqw;
+  --light:#b8f6ff;--base:#55c5ff;--letter:#103d69;--edge-color:#217bc6;
+}
+.opponents [data-opponent=online] .album-cover {justify-content:flex-start}
+.opponents [data-opponent=online] .album-cover::before {
+  content:"";position:absolute;inset:0;
+  background:repeating-conic-gradient(from 5deg at 72% 85%,#fff8 0 9deg,transparent 9deg 23deg);
+  mask-image:linear-gradient(90deg,transparent 20%,#0009 68%);
+}
+.opponents [data-opponent=online] strong {
+  position:relative;bottom:auto;margin-left:6%;font-size:7.5cqw;
+}
+.online-world {position:absolute;right:0;bottom:0;height:100%;width:auto}
+.opponents [data-opponent=bot] {
+  --light:#d3bcff;--base:#b399ff;--letter:#32205c;--edge-color:#704cc4;
+}
+.opponents [data-opponent=bot] .album-scene {background:linear-gradient(155deg,#cbb1ff,#9562eb)}
+.robot-head {transform-origin:75px 102px;rotate:-6deg}
+.robot-eyes {transform-origin:76px 70px}
+.opponents [data-opponent=friend] {
+  --light:#fff0a9;--base:#ffbd57;--letter:#5c3012;--edge-color:#ce7725;
+}
+.opponents [data-opponent=friend] .album-scene {
+  background:repeating-conic-gradient(from 6deg at 50% 72%,#fffbc17a 0 12deg,transparent 12deg 30deg);
+}
+@scope (:root[data-motion=full]) {
+  .opponents .album-cover {--delay:100ms}
+  .game-setup:is([data-play-page=match],[data-play-page=online]) .play-picker {
+    opacity:0;pointer-events:none;
+    transition:display .34s allow-discrete,opacity .25s ease-in .08s;
+    & .album-cover {
+      opacity:0;transform:var(--away);
+      transition:transform .33s ease-in,opacity .26s ease-in;
+    }
+    & [data-opponent=online] {--away:translateY(-46%) rotate(-3deg) scale(.86)}
+    & [data-opponent=bot] {--away:translate(-45%,18%) rotate(-12deg) scale(.84)}
+    & [data-opponent=friend] {--away:translate(45%,18%) rotate(12deg) scale(.84)}
+  }
+  .game-setup[data-play-page=online] [data-opponent=online],
+  .game-setup[data-play-page=match]:has(.with-friend) [data-opponent=friend],
+  .game-setup[data-play-page=match]:not(:has(.with-friend)) [data-opponent=bot] {
+    --away:scale(1.3);z-index:1;
+  }
+  .opponents [data-opponent=bot] .album-cover {--delay:145ms}
+  .opponents [data-opponent=friend] .album-cover {--delay:185ms}
+  .world-marker {animation:marker-land .5s .23s var(--spring) backwards}
+  .world-marker.far {animation-delay:.34s}
+  .robot-head {animation:robot-nod .67s .21s var(--ease) backwards}
+  .robot-eyes {animation:robot-blink 5.8s 1.6s ease-in-out infinite}
+  .pal-light,.pal-dark {animation:pawn-hop .54s .32s var(--ease) backwards}
+  .pal-dark {animation-delay:.42s}
+  .world-map,.robot-pawn,.pal-light,.pal-dark {transition:translate .16s var(--ease)}
+  .album:active :is(.world-map,.robot-pawn,.pal-light) {translate:0 -6px}
+  .album:active .pal-dark {translate:0 4px}
+}
+@keyframes marker-land {
+  from {opacity:0;transform:translateY(-25px)}
+  60% {transform:translateY(3px)}
+}
+@keyframes robot-nod {
+  from {transform:translateY(50px) rotate(12deg)}
+  55% {transform:translateY(-6px) rotate(-4deg)}
+}
+@keyframes robot-blink {
+  0%,4%,100% {scale:1}
+  2% {scale:1 .1}
+}
+@keyframes pawn-hop {
+  from {transform:translateY(48px)}
+  55% {transform:translateY(-9px)}
+  82% {transform:translateY(2px)}
+}
+.lobby:not(.in-game) [data-play-page=online] {
+  bottom:var(--dock);
+  & .phone-sound {display:none}
+  & .online-info {
+    inset:var(--head) 0 0;overflow:clip;pointer-events:auto;align-content:center;
+  }
+  & .online-info .sky {height:clamp(76px,24dvh,230px)}
+}

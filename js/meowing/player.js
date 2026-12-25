@@ -3,8 +3,7 @@
 // Each row is a search budget, depth limit, root shortlist, probability of
 // exploring an alternative, and max tolerated loss in centipawns.
 function createPlayer(search) {
-  // From Medium up, vary play only among close continuations. Levels 4
-  // and 5 can spend most of the game's existing animation delay searching.
+  // Search profiles apply only on the rare calculated turns.
   const levels = [
     [35,   0, 32, .96, Infinity],
     [46,   0, 25, .89, 1000],
@@ -31,6 +30,10 @@ function createPlayer(search) {
   }
 
   function play({pos, history, level, remaining, hint = false}, random = Math.random) {
+    if (!hint) {
+      const move = engine.casualMove(pos, level, random);
+      if (move) return {move, depth:0, nodes:0};
+    }
     const [budget, maxDepth, count, chance = 0, maxLoss] = hint ? analysis : levels[level-1];
     // Decide once, before searching. On best-move turns spend the full
     // budget on the main line instead of scoring unused alternatives.

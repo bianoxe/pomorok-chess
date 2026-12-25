@@ -1,0 +1,116 @@
+.sidebar {z-index:5}
+.sidebar .army-pointer,.sections button:has(.army-pointer)::after {display:none}
+.in-game .game-setup,.game-setup.replaying {
+  --rail:calc(15 * clamp(16px,min(1.3vw,2.32svh),22px) + var(--eval-width) + var(--eval-gap));
+}
+.game-setup {
+  --space-width:calc(100vw - var(--rail));
+  --head:clamp(72px,9dvh,100px);
+  --dock:0px;
+  --foot:0px;
+  --safe:0px;
+  --pad:clamp(20px,3vw,56px);
+  --ice:#edf5ff;
+}
+.game-setup:not(.learning,.viewing-history) {--panel:clamp(310px,27vw,540px)}
+.game-setup[data-play-page=chapter]::before,
+.game-setup[data-play-page=chapter] :is(.match,.board-well,.online-info) {display:none}
+.lobby .game-setup .chapter {left:var(--rail);pointer-events:auto}
+.game-setup[data-play-page=chapter] .phone-sound {
+  display:grid;place-items:center;pointer-events:auto;
+  position:absolute;top:calc((var(--head) - 48px)/2);z-index:4;
+  width:48px;height:48px;color:#173c65;background:white;border-radius:15px;
+  box-shadow:0 3px 7px #31598826;
+}
+.game-setup .phone-sound {right:var(--pad)}
+.phone-sound svg {width:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.phone-sound[aria-pressed=true] path:last-child,.phone-sound[aria-pressed=false] path:nth-child(2) {display:none}
+.lobby .game-setup :is(.configure,.army-actions) {display:none}
+.game-setup .match h2 {display:block;text-align:center;line-height:48px;font-size:clamp(22px,2vw,34px)}
+.editing .army-head h2 {display:block}
+.editing .army-head {display:flex;justify-content:center;align-items:center;min-height:48px;margin:0 0 1em}
+.game-setup .collection,.game-setup .match {padding-top:12px}
+.game-setup .collection {font-size:clamp(16px,1.32vw,23px)}
+.editing .army-tabs button {font-size:.85em}
+.editing .collection .slot-info {
+  display:grid;grid-template-columns:1fr auto;gap:.25em .6em;overflow:auto;max-height:100%;
+  font-size:clamp(15px,4.8cqw,21px);padding:.45em .2em;
+}
+.editing .collection .slot-info :is(strong,span,small) {grid-column:1}
+.editing .slot-info .slot-help {
+  display:grid;grid-area:1/2/3/3;place-items:center;align-self:center;
+  width:clamp(42px,13cqw,56px);aspect-ratio:1;border-radius:50%;
+  background:linear-gradient(#508ee1,#2861b2);color:white;font-size:1.45em;font-weight:800;box-shadow:0 3px #164b92;
+}
+.editing .slot-picker.shelf {--row-height:min(46cqw,(100cqh - 2 * var(--gap) - 96px)/2)}
+.editing .collection .deck {min-height:282px}
+.editing .collection .card-face strong {font-size:clamp(12px,4.35cqw,20px);letter-spacing:-.025em}
+.editing .collection .slot-picker.empty-slot .slot-info {display:none}
+.editing .soldier:not(.vacant) .slot-plus {display:none}
+.game-setup .collection .army-tabs,.game-setup .collection .army-tools {flex:none}
+
+.chapter header {font-size:clamp(24px,2vw,38px)}
+.chapter-back {width:48px;height:48px}
+.map-art {width:min(96%,clamp(530px,76dvh,950px))}
+.chapter-battle {
+  --key:clamp(50px,7dvh,72px);
+  --edge:min(var(--space-width) - 48px,100dvh - var(--head) - clamp(100px,14dvh,150px));
+  grid-template-rows:var(--edge) 1fr;
+}
+.chapter[data-scene=battle] header {justify-content:start;padding-inline:calc(var(--pad) + 70px);font-size:clamp(20px,1.65vw,30px)}
+.chapter[data-scene=battle] header b {max-width:37%;line-height:1.1}
+.chapter-battle .chapter-above {
+  position:absolute;right:calc(var(--pad) + 70px);top:0;height:var(--head);
+  width:calc(55% - var(--pad) - 70px);align-items:end;text-align:right;
+}
+.chapter .chapter-objective,.chapter[data-mode=match] .chapter-objective {font-size:clamp(19px,2.6dvh,30px)}
+.chapter-objective i {width:clamp(43px,5.9dvh,70px)}
+.chapter-above,.chapter-below {width:min(95%,890px)}
+.chapter-below {gap:6px}
+.chapter-actions {gap:clamp(18px,2vw,34px)}
+.chapter-actions .chapter-result {width:clamp(146px,12vw,220px);font-size:clamp(18px,1.45vw,26px)}
+.chapter-voice {font-size:clamp(17px,2.3dvh,26px)}
+.lobby .learning.island-lesson .pass-course[data-mode=try] {--action:clamp(50px,7dvh,68px);padding-block:3dvh;gap:2dvh}
+.lobby .learning.island-lesson .pass-course[data-mode=try] .course-message {font-size:1.16em;line-height:1.4;padding:1em}
+.learning.island-lesson .film-transport .film-play {color:var(--ink)}
+.learning.island-lesson .course-actions .to-film {color:#173b69}
+.learning .guide-library {overflow:hidden}
+.learning .library-inner {max-width:1550px}
+.learning .library-figures {min-height:0;flex:1 1 auto;overflow-y:auto;padding:5px 8px 24px;align-content:start}
+.learning .guide-roster {grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(156px,22dvh,260px)}
+.learning .guide-roster strong {font-size:clamp(17px,1.5vw,28px)}
+.learning .guide-roster .ability-caption {font-size:clamp(14px,1.18vw,22px)}
+.learning .quick-start {overflow-y:auto}
+@media(min-width:1800px) {
+  .learning .guide-roster {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:1140px) {
+  .sidebar {--unit:14px;width:210px}
+  .lobby .game-setup {--rail:210px}
+  .lobby.in-game .game-setup,.lobby .game-setup.replaying {--rail:calc(210px + var(--eval-width) + var(--eval-gap))}
+  .game-setup:not(.learning,.viewing-history) {--panel:clamp(285px,28vw,310px)}
+  .editing .army-tabs button {font-size:.76em}
+  .editing .collection .slot-info {font-size:14px}
+  .learning .guide-roster {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .learning .guide-library {padding-inline:2vw}
+}
+@media(max-height:710px) {
+  .editing .army-head {margin-bottom:6px}
+  .editing .collection .deck {min-height:250px}
+  .editing .collection .slot-info {font-size:14px}
+  .game-setup .match h2 {line-height:48px}
+}
+
+
+.lobby .game-setup.editing.preparing .army-actions {display:flex;margin-top:10px;flex:none}
+.preparing .army-done {
+  display:flex;align-items:center;justify-content:center;gap:.4em;width:100%;
+  min-height:clamp(44px,6.5dvh,64px);border-radius:16px;font-size:1.14em;font-weight:800;
+  background:linear-gradient(#82f5ce,#40e1ab);color:#083f40;border:2px solid #109579;
+  box-shadow:inset 0 3px 0 #c0ffe5,0 4px 0 #087f69;
+}
+.preparing .army-done svg {width:1.25em;fill:none;stroke:currentColor;stroke-width:3}
+.preparing .army-done:active {translate:0 2px}
+.lobby .editing.preparing .collection {overflow:clip}
+.lobby .editing.preparing .collection .deck {min-height:0;flex:1}
+.lobby .editing.preparing .collection .army-tools {padding-top:.4em}

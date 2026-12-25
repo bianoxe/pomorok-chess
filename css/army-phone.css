@@ -1,0 +1,260 @@
+/* Shared portrait layout for the editor and match setup. */
+@media (width < 941px) {
+  .lobby:not(.in-game,.show-nav):has(.game-setup:is(.editing,[data-play-page=match])) .sidebar {display:none}
+}
+.lobby:not(.in-game) .game-setup:is(.editing,[data-play-page=match]) {
+  --page:min(92vw,540px,69dvh);
+  --pad:calc((var(--space-width) - var(--page)) / 2);
+  --board:calc(var(--page) - 8px);
+  --gap:clamp(7px,1.55dvh,17px);
+  --head:calc(var(--safe) + clamp(56px,8.3dvh,84px));
+  --bar-h:clamp(44px,6dvh,56px);
+  --action-h:clamp(44px,6.6dvh,64px);
+  bottom:0;overflow:hidden auto;pointer-events:auto;isolation:isolate;
+  padding:var(--safe) var(--pad) calc(var(--foot) + var(--gap) + 4px);
+  grid-template:calc(var(--head) - var(--safe)) var(--bar-h) calc(var(--gap) + 4px)
+    auto clamp(36px,5.2dvh,54px) calc(var(--gap) + 5px) clamp(54px,8dvh,80px)
+    minmax(210px,1fr) var(--gap) var(--action-h) / 100%;
+  background:linear-gradient(#92ceff,#e4f6ff 36%,#c4e0ff 60%);
+}
+.lobby:not(.in-game) .game-setup.editing.preparing {
+  overflow:clip;
+  @media (max-height:530px) {
+    --bar-h:38px;
+    --board:min(var(--page) - 8px,260px);
+    grid-template-rows:calc(var(--head) - var(--safe)) var(--bar-h) calc(var(--gap) + 4px)
+      auto 36px calc(var(--gap) + 5px) 42px minmax(145px,1fr) var(--gap) var(--action-h);
+    & .collection .slot-picker.shelf {--notes:56px}
+  }
+}
+.lobby .game-setup.editing .collection {display:contents}
+.lobby .game-setup.editing :is(.slot-focus,.army-pointer,.army-hint,.piece-card .move-glyph,.slot-plus) {display:none}
+.lobby:not(.in-game) .game-setup:is(.editing,[data-play-page=match])::before {
+  content:"";display:block;position:absolute;inset:0 0 auto;width:100%;height:43%;z-index:-2;
+  box-shadow:none;background:url('../assets/menu/range.svg') center bottom/auto 68% repeat-x;
+  opacity:.6;pointer-events:none;
+}
+.editing .collection::before,.lobby:not(.in-game) [data-play-page=match] .match::before {
+  content:"";grid-area:7/1/-1;align-self:stretch;justify-self:stretch;z-index:-1;
+  margin:0 max(-20px, -4vw) calc(-1 * (var(--foot) + var(--gap) + 4px));
+  background:linear-gradient(170deg,#fff 0%,#f0f7ff 45%,#dcecff);
+  border-radius:clamp(22px,7vw,36px) clamp(22px,7vw,36px) 0 0;
+  box-shadow:inset 0 3px #fff,0 -3px 16px #3368a321;
+}
+
+/* Header and template selector */
+.editing .army-head {
+  grid-area:1/1;display:grid;align-self:stretch;place-items:center;width:100%;
+}
+.editing .army-head h2,.lobby:not(.in-game) [data-play-page=match] #match-title {
+  display:flex;grid-area:1/1;margin:0;align-items:center;gap:.55em;
+  font-size:clamp(21px,6.1vw,31px);letter-spacing:-.04em;font-weight:800;
+  color:#16385e;text-shadow:0 2px #ffffff85;
+}
+.editing .army-actions svg {
+  fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;width:24px;
+}
+.editing .collection .army-tabs {
+  position:relative;inset:auto;translate:none;grid-area:2/1;display:flex;
+  width:100%;height:100%;margin:0;padding:3px;border-radius:17px;
+  background:#407ec438;box-shadow:inset 0 2px 3px #1a4c8736,0 1px 0 #ffffff77;
+}
+.editing .army-tabs::before {
+  background:white;border-radius:14px;box-shadow:0 2px 4px #173e782e;
+  transition:transform .34s cubic-bezier(.2,.88,.25,1.12);
+}
+.editing .army-tabs button:nth-child(n) {
+  background:none;color:#265381;font-size:clamp(13px,3.85vw,19px);gap:.25em;
+}
+.editing .army-tabs [aria-pressed=true]:nth-child(n) {color:#102f54}
+.editing .army-tabs svg {width:1.48em}
+.editing .army-tabs button[aria-pressed=true] svg {transform:scale(1.12) rotate(-8deg)}
+
+/* Keep the bottom two ranks of the actual board, with the budget in its frame. */
+.lobby .game-setup.editing .army-preview {
+  grid-area:4/1;width:var(--board);aspect-ratio:4/1;overflow:hidden;
+  border-radius:12px 12px 3px 3px;box-shadow:0 0 0 4px #214570;background:#f5faff;
+}
+.editing .army-preview .board-tiles {top:-300%;border-radius:0}
+.editing .army-preview .board-tiles i {background:#95b9e2}
+.editing .army-preview .formation {inset:0}
+.editing .army-preview .soldier[aria-pressed=true]::after {
+  background:linear-gradient(#fff0a7,#ffca54);box-shadow:inset 0 0 0 2.5px #ed8e19,inset 0 0 0 4px #fff5b3;
+}
+.lobby .game-setup.editing .vacant .slot-plus {
+  display:block;stroke:#2c5788;stroke-width:3.6;background:#ffffff7d;
+}
+.editing .soldier:active img {scale:.86}
+.editing .collection .army-tools {
+  grid-area:5/1;align-self:stretch;display:flex;align-items:center;width:100%;
+  margin:0;padding:3px 3.4% 0;position:relative;
+  background:linear-gradient(#214570,#153459);border-radius:0 0 16px 16px;
+  box-shadow:0 4px 0 #102b4d,0 7px 10px #305b8638;
+}
+.editing .army-tools .budget {display:flex;align-items:center;gap:3%}
+.editing .budget-label {color:white;font-size:clamp(12px,3.55vw,18px);gap:.35em}
+.editing .budget-label svg {width:1.44em}
+.editing .budget-label span {order:1;color:#cbdfff;margin-left:.25em;font-size:1em}
+.editing .budget-label b {font-size:1.13em;color:white}
+.editing .budget.over .budget-label b {color:#ffb4a3}
+.editing .budget-label em {display:none}
+.editing .army-tools .budget-track {
+  flex:1;margin:0;height:clamp(10px,1.5dvh,15px);background:#0b2544;
+  box-shadow:0 1px #ffffff36,0 0 0 2px #0b2544;
+}
+.editing .budget-track i:last-child {background:linear-gradient(#ffed88 0 32%,#ffca42 32% 76%,#f8a628 76%);border-radius:inherit}
+.editing .budget-track::after {background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#102d50a6 calc(10% - 2px) 10%)}
+.editing .budget.over .budget-track i:last-child {background:#ff796f}
+.editing .save-error {position:absolute;bottom:0;right:0;background:#fff0eb;border-radius:8px;padding:.5em;font-weight:800}
+
+/* Selection and cards */
+.lobby .game-setup.editing .slot-heading {
+  grid-area:7/1;display:flex;align-self:stretch;width:100%;height:auto;margin:0;gap:.55em;
+  box-shadow:none;font-size:clamp(14px,4.1vw,20px);
+}
+.editing .slot-heading :is(.slot-coordinate,.slot-remove) {display:none}
+.editing .slot-heading:has(.slot-warning:not(:empty)) h2 {display:none}
+.editing .slot-warning:not(:empty) {display:block;font-size:.9em;font-weight:800;color:#af3237}
+.editing .collection .slot-heading h2 {display:block;font-size:1.12em;font-weight:800;line-height:1.1}
+
+.editing .collection .deck {grid-area:8/1;width:100%;height:100%;min-height:0;container-type:size}
+.editing .collection .slot-picker.shelf {
+  --space:clamp(7px,min(3cqw,3.3cqh),16px);
+  --notes:clamp(74px,max(22cqh,min(24cqw,29cqh)),118px);
+  --row-height:calc(100cqh - var(--space) - var(--notes));
+  display:grid;grid-template:var(--row-height) var(--notes) / repeat(6,minmax(0,1fr));
+  gap:var(--space);
+}
+.editing .collection .slot-picker.two-rows {
+  --row-height:calc((100cqh - 2 * var(--space) - var(--notes)) / 2);
+  grid-template-rows:repeat(2,var(--row-height)) var(--notes);
+}
+.editing .collection .slot-picker:not(.two-rows) {--notes:clamp(84px,39cqh,198px)}
+.editing .collection .slot-picker.shelf.empty-slot {
+  --row-height:100cqh;
+  grid-template-rows:var(--row-height);
+}
+.editing .collection .slot-picker.two-rows.empty-slot {
+  --row-height:calc((100cqh - var(--space)) / 2);
+  grid-template-rows:repeat(2,var(--row-height));
+}
+.editing .collection .shelf.empty-slot .slot-info {display:none}
+.editing .collection .slot-picker.shelf .piece-card:nth-child(n) {
+  grid-column:span 2;border-radius:clamp(12px,4.6cqw,22px);--caption:clamp(21px,min(8.5cqw,26cqh),43px);
+  --rim:#bdd3ed;
+}
+.editing .collection .slot-picker[data-count="5"] .piece-card:nth-child(4) {grid-column:2/span 2}
+.editing .collection .slot-picker:is([data-count="2"],[data-count="4"]) .piece-card:nth-child(n) {grid-column:span 3}
+.editing .collection .slot-picker.shelf .piece-card.equipped {
+  --rim:#ec981d;
+}
+.editing .slot-picker .piece-card .card-face,
+.editing .slot-picker .piece-card.equipped .card-face {
+  display:grid;grid-template-rows:minmax(0,1fr) var(--caption);transform:none;
+  color:#18395d;background:white;
+  box-shadow:inset 0 0 0 2px var(--rim),inset 0 4px 0 #ffffffc9,0 3px 0 var(--rim),0 6px 9px #213c671a;
+}
+.editing .slot-picker .piece-card .card-face::before {display:none}
+.editing .slot-picker .piece-card.equipped .card-face::before {
+  display:block;z-index:2;pointer-events:none;opacity:0;
+  background:linear-gradient(115deg,transparent 39%,#ffffffa8 47%,#ffffff80 51%,transparent 59%) 100% 0/300% 100%;
+}
+.editing .slot-picker .card-ground {display:none}
+.editing .slot-picker .piece-card .price {
+  top:6px;left:6px;gap:.1em;border-radius:20px;padding:.16em .4em .16em .25em;
+  color:#623908;background:#fff9e5;box-shadow:0 1px 2px #664c261f;
+  font-size:clamp(12px,min(4.3cqw,5.5cqh),19px);
+}
+.editing .piece-card .price svg {width:1.09em}
+.editing .slot-picker .piece-card.equipped .card-face::after {
+  top:6px;right:6px;width:clamp(18px,6cqw,26px);background-color:#ffda76;
+  box-shadow:0 1px 2px #b57121a3;
+}
+.editing .slot-picker .piece-card .piece-art {
+  width:94%;height:calc(100% - 18px);bottom:0;align-self:end;
+}
+.editing .slot-picker:is(.empty-slot,:not(.two-rows)) .piece-art img {object-position:center}
+.editing .slot-picker:is(.empty-slot,:not(.two-rows)) .piece-art::before {display:none}
+.editing .slot-picker .piece-art img {filter:drop-shadow(0 2px 0 #16305a27)}
+.editing .slot-picker .piece-art::before {bottom:0;left:15%;width:70%;opacity:.42}
+.editing .collection .slot-picker .piece-card .card-face strong {
+  font-size:clamp(13px,4.35cqw,21px);font-weight:800;text-shadow:none;line-height:1.03;
+  letter-spacing:-.035em;text-align:center;text-transform:none;padding:0 2px;
+}
+.editing .collection .slot-picker .piece-card[data-piece=grebzberger] .card-face strong {font-size:min(4cqw,19px)}
+.editing .slot-picker .piece-card.unavailable .card-face {opacity:.78;filter:saturate(.35)}
+.editing .slot-picker .piece-card.unavailable::after {display:grid;place-items:center;right:6px;top:6px}
+
+/* A fixed reading area prevents controls jumping as a piece is changed. */
+.editing .collection .shelf .slot-info {
+  grid-area:-2/1/-1/-1;display:grid;align-self:stretch;align-content:safe center;max-height:none;
+  grid-template-columns:1fr auto;gap:.17em .65em;min-height:0;overflow:auto;
+  padding:.4em .8em;border-radius:17px;background:#ffffffbb;
+  color:#39587b;font-size:clamp(12px,min(3.8cqw,4.55cqh),18px);line-height:1.27;
+  box-shadow:inset 0 0 0 1.5px #c6dfef;
+}
+.editing .collection .slot-info strong {color:#17385c;letter-spacing:-.025em;font-weight:800}
+.editing .slot-info :is(strong,span) {grid-column:1}
+.editing .slot-info .slot-help {
+  display:grid;grid-area:1/2/3/3;align-self:center;place-items:center;
+  width:clamp(44px,13cqw,58px);aspect-ratio:1;border-radius:50%;
+  background:linear-gradient(#508ee1,#2861b2);color:white;font-size:clamp(23px,6cqw,32px);
+  font-weight:800;box-shadow:inset 0 2px #87beff,0 3px #164b92;
+}
+.editing .slot-picker:not(.two-rows) .slot-info {font-size:clamp(13px,4.25cqw,21px)}
+.editing .collection .slot-info.error {background:#fff1ed;box-shadow:inset 0 0 0 2px #ffc6bd}
+@container (height < 315px) {
+  .editing .collection .slot-picker.two-rows .piece-card:nth-child(n) {
+    --caption:20px;
+  }
+  .editing .slot-picker.two-rows .piece-card .piece-art {height:calc(100% - 5px)}
+  .editing .slot-picker.two-rows .piece-card .price {top:3px;left:3px;padding:2px 3px;font-size:12px}
+  .editing .slot-picker.two-rows .piece-card.equipped .card-face::after {top:4px;right:4px;width:16px}
+  .editing .collection .slot-picker.two-rows .piece-card .card-face strong {font-size:clamp(12px,3.8cqw,15px)}
+}
+@container (height < 250px) {
+  .editing .slot-picker.two-rows .piece-card .price {font-size:11px;padding:2px;gap:0}
+}
+.editing .army-actions {
+  display:grid;grid-area:10/1;grid-template-columns:1fr;
+  gap:var(--gap);width:100%;height:100%;
+}
+.editing .army-actions button {
+  border-radius:clamp(14px,4.5vw,20px);
+  transition:scale .16s,translate .18s;
+}
+.editing .army-actions .army-done,.lobby:not(.in-game) [data-play-page=match] .match .launch {
+  font-size:clamp(17px,5vw,23px);font-weight:800;gap:.34em;color:#083f40;
+  background:linear-gradient(#82f5ce,#40e1ab);border:2px solid #109579;
+  box-shadow:inset 0 3px 0 #c0ffe5,0 4px 0 #087f69,0 7px 12px #19696025;
+}
+.editing .army-done svg {width:1.35em;stroke-width:3}
+
+
+@keyframes army-rise {from {opacity:0;transform:translateY(15px)}}
+@keyframes army-arrive {from {opacity:0;scale:.8}}
+@keyframes army-deal {
+  from {opacity:0;transform:translateY(18px) scale(.86) rotate(-4deg)}
+  72% {transform:translateY(-2px) scale(1.025) rotate(1deg)}
+}
+@keyframes army-read {from {opacity:0;translate:6px 0}}
+@keyframes army-bump {from {scale:.83} 60% {scale:1.12}}
+@keyframes army-shine {
+  from {background-position:100% 0;opacity:0}
+  30%,65% {opacity:1}
+  to {background-position:0 0;opacity:0}
+}
+@scope (:root[data-motion="full"]) {
+  .editing :is(.army-head h2,.army-tabs svg) {animation:army-rise .35s var(--ease) backwards}
+  .editing .army-actions svg {animation:army-rise .35s var(--ease) .14s backwards}
+  .editing .army-preview .soldier {animation:army-arrive .34s var(--ease) var(--deal) backwards}
+  .editing .shelf:not([inert]) .piece-card .card-face {animation:army-deal .36s var(--ease) var(--pick-lag) backwards}
+  .editing .slot-info>* {animation:army-read .22s var(--ease)}
+  .editing .slot-picker .piece-card.equipped .card-face::before {animation:army-shine .55s ease-out .15s}
+  .editing .soldier[aria-pressed=true]::after {animation:army-bump .32s var(--ease)}
+  .editing .army-actions button:active {translate:0 2px}
+}
+@scope (:root[data-motion="reduced"]) {
+  .lobby .game-setup.editing *,.lobby .editing *::before,.lobby .editing *::after {animation:none!important;transition:none!important}
+}
+

@@ -30,9 +30,17 @@ function bindIconMotion(button) {
         svg.style.rotate = 13*a+'deg';
         svg.style.setProperty('--spark',Math.min(1,Math.max(0,v*1.5)));
         break;
+      case 'leaders':
+        svg.style.rotate = -11*a+'deg';
+        svg.style.translate = '0 '+(-4*a)+'px';
+        break;
       case 'play':
         svg.style.translate = 5*a+'px 0';
         svg.style.rotate = -6*a+'deg';
+        break;
+      case 'learn':
+        svg.style.translate = '0 '+(-4*a)+'px';
+        svg.style.rotate = 9*a+'deg';
         break;
       case 'armies':
         svg.style.translate = '0 '+(-5*a)+'px';
@@ -62,10 +70,11 @@ function bindIconMotion(button) {
   function gesture() {
     if (motion.reduced.matches) return;
     if (motion.phone.matches && name!=='idea') {
+      // The dock animates the page, crown and play symbol independently.
+      if (button.closest('.sections')) return;
       const pose={
         history:'rotate(-360deg)', settings:'rotate(60deg)',
-        play:'translateX(4px) rotate(-8deg)', armies:'translateY(-4px) rotate(-15deg)',
-        puzzles:'translateY(-3px) rotate(19deg)', learn:'scale(.55,1.15)',
+        armies:'translateY(-4px) rotate(-15deg)', puzzles:'translateY(-3px) rotate(19deg)',
         knight:'rotate(-22deg) scaleY(1.12)', pawn:'translateY(-6px)',
         king:'rotate(12deg) scaleY(.8)'
       }[name];
@@ -79,6 +88,7 @@ function bindIconMotion(button) {
     else if (name === 'history') {
       twist.aim(twist.goal-360,190);
     }
+    else if (button.dataset.section === 'progress') bounce.aim(0,28);
     else if (name === 'learn') twist.aim(twist.goal+1);
     else bounce.aim(0,28);
   }
@@ -105,6 +115,31 @@ function createSidebar(root) {
   const tile = nav.querySelector('.selection');
   const buttons = [...nav.querySelectorAll('button')];
   let selected = nav.querySelector('[aria-current]');
+  let section = selected.dataset.section;
+  // Keep the actual page when the profile sheet covers it or the phone turns.
+  function syncCurrent() {
+    const tab=name=>buttons.find(button=>button.dataset.section===name);
+    let current=tab(section);
+    if (!motion.wide.matches) {
+      current=['leaders','profile'].includes(section)?tab(section):tab('play');
+    } else {
+      if (section==='learn') current=tab('progress') || tab('learn');
+      if (!current) current=tab('play');
+      if (selected!==current) {
+        selected=current;
+        const row=rows[buttons.indexOf(selected)];
+        if (row) slide.aim(row.top);
+      }
+    }
+    const previous=root.querySelector('.sidebar [data-section][aria-current]');
+    if (current===previous) return;
+    previous?.removeAttribute('aria-current');
+    current.setAttribute('aria-current','page');
+  }
+  function select(page) {
+    section=page;
+    syncCurrent();
+  }
   let rows = [];
   // The ink and white lettering share the same moving edge. No layout
   // reads in a frame, even when traversing the gap above Settings.
@@ -136,7 +171,7 @@ function createSidebar(root) {
     tile.style.setProperty('--sheen',(-100*Math.cos(v*Math.PI))+'%');
   },145,23);
   function align() {
-    if (root.hidden || motion.phone.matches) return;
+    if (root.hidden || !motion.wide.matches) return;
     rows = buttons.map(button => {
       const label = button.querySelector('.section-label');
       const height = button.offsetHeight, line = label.offsetHeight;
@@ -161,20 +196,15 @@ function createSidebar(root) {
     button.style.setProperty('--lag',70+index*26+'ms');
     bindIconMotion(button);
     button.addEventListener('click',() => {
-      if (!motion.phone.matches) {
+      if (motion.wide.matches) {
         pulse.aim(0,36);
         glimmer.aim(glimmer.goal+1);
       }
-      if (button === selected || button.dataset.section==='settings') return;
-      selected.removeAttribute('aria-current');
-      selected = button;
-      selected.setAttribute('aria-current','page');
-      if (!motion.phone.matches && rows[index]) slide.aim(rows[index].top);
     });
   });
   nav.addEventListener('keydown',event => {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
-    const visible=buttons.filter(button=>nav.contains(button));
+    const visible=[...nav.querySelectorAll('button')];
     const index = visible.indexOf(event.target);
     const destinations = {
       ArrowUp: (index + visible.length - 1) % visible.length,
@@ -207,5 +237,5 @@ function createSidebar(root) {
     horizon.aim((e.clientY/innerHeight*2-1)*strength);
   });
   root.addEventListener('pointerleave',()=>{pan.aim(0);horizon.aim(0)});
-  return {align};
+  return {align,syncCurrent,select,get section(){return section}};
 }

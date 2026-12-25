@@ -426,7 +426,7 @@ html:has(.learning[data-turn])::view-transition {pointer-events:none}
   .guide-roster .pass-badge {position:static;grid-area:1/2;align-self:end;margin-bottom:.28em}
   .guide-roster button.mastered::after {left:auto;right:.42em}
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .learning .guide-library {padding:calc(9px + env(safe-area-inset-top)) 4vw max(15px,env(safe-area-inset-bottom));font-size:var(--control)}
   .library-inner {gap:1.65svh}
   .library-head {display:grid;grid-template-columns:1fr;justify-items:center;padding:0;gap:1.38svh}
@@ -502,7 +502,7 @@ html:has(.learning[data-turn])::view-transition {pointer-events:none}
 .learning.quiet-lessons .lesson-arena .chessman.chosen img {
   animation:none!important;transition:none!important
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .library-head {position:static;animation:none}
 }
 @media(max-height:490px) and (min-width:520px) and (orientation:landscape) {
@@ -566,7 +566,7 @@ html:has(.learning[data-turn])::view-transition {pointer-events:none}
   animation:practice-sound .84s ease-in-out infinite alternate;transform-origin:55% center
 }
 @keyframes practice-sound {from {opacity:.52;scale:.82} to {opacity:1;scale:1.09}}
-@media(max-width:519px),(max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .learning .guide-heading .lesson-hero {display:none}
   .learning :is(.pass-course[data-mode=try] .course-message,.piece-guide .guide-copy) {
     font-size:clamp(16px,min(4.5vw,2.32dvh),21px);line-height:1.27;padding:.65em .8em;

@@ -162,6 +162,8 @@ html.locked {overflow:hidden}
 [data-icon="king"] {--paint:#ffcb52}
 [data-section="puzzles"]  {--paint:#ff747c}
 [data-section="learn"]    {--paint:#ae84fb}
+[data-section="progress"] svg > path {display:none}
+[data-section="progress"] .progress-flag {display:inline}
 [data-section="history"]  {--paint:#ffa358}
 [data-section="settings"] {--paint:#9dbde4}
 [data-section="learn"] path:nth-child(2),.sheet {stroke:#534388;stroke-width:1.35}

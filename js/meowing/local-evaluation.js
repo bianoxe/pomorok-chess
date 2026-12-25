@@ -3,14 +3,13 @@
 // Shared verbatim between classic scripts and the offline Blob worker.
 function createEvaluation(rules) {
   // The classical part of SHMEPS FAIRY CHESS's evaluation.
-  const { colorOf, findKing, isPawn, isPreziden, isRoyal, movementType, visitAttacks } = rules;
+  const { colorOf, findKing, isPawn, isRoyal, movementType, visitAttacks } = rules;
 
   const typeOf = (piece) => piece[1].toLowerCase();
 
   const MATERIAL = { p: 100, n: 320, b: 340, r: 500, q: 900, æ: 800, ф: 400, к: 155, р: 160, k: 0,
     o: 465, п: 360, m: 410, u: 380, c: 330, g: 800, h: 160, i: 130, t: 175, l: 145, d: 0, s: 0, j: 600, w: 65, a: 175, f: 385, v: 820, e: 70 };
-  const prezidenMaterial = Math.round((MATERIAL.n + MATERIAL.b + MATERIAL.r) / 3);
-  const materialValue = (piece) => isPreziden(piece) ? prezidenMaterial : MATERIAL[typeOf(piece)];
+  const materialValue = (piece) => MATERIAL[typeOf(piece)];
 
 
   /* ---------------------------------------------------------------------------
@@ -144,7 +143,7 @@ function createEvaluation(rules) {
       }
       if (type==='j') {
         const nearby=rules.jokerDonors(b,i).map(sq=>b[sq][1]);
-        v+=nearby.some(code=>'QRBOÆП'.includes(code))?55:nearby.some(code=>'NMV'.includes(code))?0:-120;
+        v+=nearby.some(code=>'QRBOÆ'.includes(code))?55:nearby.some(code=>'NMVП'.includes(code))?0:-120;
       }
       // A vulnerable egg gains value as it approaches hatching.
       if (type==='e') v+=Math.round(72*(rules.HATCH_TURNS-pos.brood[i])/(rules.HATCH_TURNS-1));
@@ -153,7 +152,7 @@ function createEvaluation(rules) {
         kings[ci] = i;
         v += (endgame ? KING_EG : KING_MG)[idx];
       } else if (type==='п') {
-        v += PST.b[idx];
+        v += PST.n[idx];
       } else if (type==='æ') {
         v += PST.q[idx];
       } else if (PST[movement]) {

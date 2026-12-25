@@ -5,7 +5,8 @@ const cfg=window.pomorokReplayConfig;
 if(!cfg || window.replayView || !window.crypto?.getRandomValues) return;
 const remote=cfg.endpoint.replace(/\/+$/,'');
 if(remote && !/^https:\/\/[^/?#]+(?:\/[\w/-]+)*$/.test(remote) && !(cfg.localTest && remote===location.origin)) return;
-const key='pomorok.sessions.v3:'+location.pathname.replace(/index\.html$/,'')+':'+remote;
+const keyPrefix='pomorok.sessions.v3:'+location.pathname.replace(/index\.html$/,'')+':';
+const key=keyPrefix+remote;
 const read=k=>{try{return localStorage.getItem(key+k)}catch{return null}};
 const write=(k,v)=>{try{if(v===null)localStorage.removeItem(key+k);else localStorage.setItem(key+k,v)}catch{}};
 const rand=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -28,6 +29,8 @@ const policy=document.createElement('dialog');
 policy.id='game-policy';
 policy.setAttribute('aria-labelledby','policy-title');
 policy.innerHTML=`<strong id="policy-title">Политика игры</strong>
+<p>Ник, прогресс и партии сохраняются на устройстве и в профиле Supabase.</p>
+<p>В таблице лидеров видны ник, рейтинг и число рейтинговых партий.</p>
 <p>Некоторые ваши партии и вашу игру будет анализировать админ для улучшения игры.</p>
 <button type="button">Вернуться</button>`;
 document.body.append(badge,panel,policy);
@@ -35,13 +38,26 @@ const form=panel.querySelector('form'),field=form.elements.nickname,share=form.e
 const yes=panel.querySelector('[data-yes]'),download=panel.querySelector('[data-export]');
 const message=panel.querySelector('small'),sendLast=panel.querySelector('[data-history]');
 const validNick=s=>/^[A-Za-zА-Яа-яЁё0-9_. -]{1,24}$/.test(s||'')&&!!s.trim();
-let nick=read('nickname')||'',armyState,movieStart=null,lastFilmTime=0;
+let nick=window.playerProfile?.nickname || read('nickname')||'',armyState,movieStart=null,lastFilmTime=0;
 if(!validNick(nick))nick='';
+if(!nick && remote){
+  try{
+    const previous=localStorage.getItem(keyPrefix+'nickname');
+    if(validNick(previous)){
+      nick=previous;
+      write('nickname',nick);
+      write('returning','yes');
+    }
+  }catch{}
+}
+let firstTraining=read('first-training')==='pending';
 let enabled=false,profile,session,seq=0,origin,started,events=[],estimate=0,hidden=0,away=0,turn=0;
 let database,flushing=false,retry=0,backoff=0,queued=new Map(),pendingFlush,lastFlush=0;
 let lastGame,uploadId,uploadKey,failed=false;
 const ttl=86400000;
-const clock=()=>Math.max(0,Math.round(performance.now()-origin));
+const clock=()=>Math.max(0,Math.round((hidden||performance.now())-origin-away));
+let trainingFrom=null,trainingTotal=0,uploadedTraining=0;
+const backgroundState=new Set(['game','move','undo','redo','result','outcome','leave','islandMove','islandEnd','exit','freeze']);
 function updateBadge(){
   badge.textContent=(nick||'Мой профиль')+(enabled?(failed?' · Отправка отложена':' · ● Запись'):' · Профиль');
   badge.dataset.on=String(enabled);
@@ -62,6 +78,9 @@ async function notice(){
   try{lastGame=(await gameArchive.list()).items[0];updateBadge()}catch{}
 }
 badge.onclick=notice;
+addEventListener('profile-nickname',event=>{
+  if (validNick(event.detail)) {nick=event.detail;write('nickname',nick)}
+});
 panel.querySelector('#policy-link').onclick=()=>{
   policy.showModal();
   policy.scrollTop=0;
@@ -160,6 +179,12 @@ async function drain(){
 }
 function flush(last=false){
   if(!enabled||!events.length){void drain();return}
+  const t=clock();
+  const training=trainingTotal+(trainingFrom===null?0:t-trainingFrom);
+  if(training>uploadedTraining){
+    events.push([t,'choice','trainingMs',training,null]);
+    uploadedTraining=training;
+  }
   const n=seq++;
   const r={id:session+'.'+n,owner:profile,at:Date.now(),scope:key,
     data:{v:2,nick,build:cfg.build,sid:session,n,started,events}};
@@ -186,9 +211,15 @@ function closeGame(){
   flush();session=null;hidden=away=0;
 }
 function emit(type,...data){
-  if(!enabled||!session)return;
+  if(!enabled||!session||hidden&&!backgroundState.has(type))return;
   try{
-    add([clock(),type,...data]);
+    const t=clock();
+    if(type==='screen'){
+      const training=data[0]==='progress'||data[0]==='learn';
+      if(training&&trainingFrom===null)trainingFrom=t;
+      if(!training&&trainingFrom!==null){trainingTotal+=t-trainingFrom;trainingFrom=null}
+    }
+    add([t,type,...data]);
     if(['game','leave','lesson','closeLesson','screen','undo','redo','move','result','outcome','practice','film','choice','click','feedback'].includes(type))scheduleFlush(type==='result'||type==='outcome');
   }catch{}
 }
@@ -196,16 +227,31 @@ function activeTime(){return (hidden||performance.now())-away}
 function startGame(fen,side,local,level,time,restored,id,prior,clocks,at=Date.now()){
   if(session)closeGame();
   session=rand();seq=0;origin=performance.now();started=at;hidden=away=0;turn=lastFlush=origin;
+  trainingFrom=null;trainingTotal=uploadedTraining=0;
   add([0,'open',device,os,browser,innerWidth,innerHeight,Math.round(devicePixelRatio*100),navigator.maxTouchPoints>0?1:0]);
   add([0,'game',fen,side,+local,level||0,time||0,+restored,id,prior,clocks]);
 }
+let linkedAccount,linking;
 window.demoLog={
   emit,
+  linkProfile(user,accessToken){
+    if (!enabled || !remote || !profile || linkedAccount===user+':'+profile) return;
+    if (linking) return linking;
+    const ticket=profile;
+    linking=fetch(remote+'/rest/v1/rpc/pom_profile_visit',{
+      method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},
+      body:JSON.stringify({p_ticket:ticket}),signal:AbortSignal.timeout(6000)
+    }).then(response=>{if(response.ok)linkedAccount=user+':'+ticket}).catch(()=>{}).finally(()=>{linking=null});
+    return linking;
+  },
+  get activeMs(){return enabled&&session?clock():null},
+  get openFirstTraining(){return firstTraining},
+  firstTrainingOpened(){firstTraining=false;write('first-training',null)},
   get nick(){return nick},
   feedback(){return {p_nick:nick,p_sid:enabled?session:null,p_ticket:enabled?profile:null}},
   army(snapshot){armyState=snapshot;if(enabled)emit('army',...snapshot())},
   film(action,kind,time,chapter,muted){
-    if(!enabled)return;
+    if(!enabled||hidden)return;
     const t=clock();
     if(action==='sync' && t-lastFilmTime<4000)return;
     if(movieStart!==null && action!=='seek'){
@@ -232,7 +278,9 @@ window.demoLog={
   travel(reverse,count,clocks){turn=activeTime();emit(reverse?'undo':'redo',count,clocks)}
 };
 function startVisit(){
-  session=rand();seq=0;origin=performance.now();started=Date.now();hidden=away=lastFilmTime=0;movieStart=null;turn=lastFlush=origin;
+  session=rand();seq=0;origin=performance.now();started=Date.now();away=lastFilmTime=0;
+  hidden=document.hidden?origin:0;movieStart=null;turn=lastFlush=origin;
+  trainingFrom=null;trainingTotal=uploadedTraining=0;
   add([0,'open',device,os,browser,innerWidth,innerHeight,Math.round(devicePixelRatio*100),navigator.maxTouchPoints>0?1:0]);
   add([0,'screen','intro']);
   if(armyState)emit('army',...armyState());
@@ -265,9 +313,14 @@ form.onsubmit=e=>{
   const value=field.value.trim();
   if(!validNick(value)){field.setCustomValidity('От 1 до 24 символов. Используй русские или латинские буквы, цифры, пробел, точку, дефис или подчёркивание.');field.reportValidity();return}
   const entering=!enabled;
+  if (!nick) {
+    firstTraining=true;
+    write('first-training','pending');
+  }
   const rename=enabled&&nick!==value;
   if(rename&&share.checked){emit('exit');closeGame()}
   nick=value;write('nickname',nick);
+  window.playerProfile?.start(nick);
   panel.close();
   if(rename)startVisit();
   else begin();
@@ -351,17 +404,34 @@ let resize;
 addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>emit('size',innerWidth,innerHeight),160)});
 document.addEventListener('visibilitychange',()=>{
   if(!session){if(enabled&&!document.hidden)void drain();return}
-  if(document.hidden){hidden=performance.now();emit('hide');queueMicrotask(()=>flush(true))}
-  else {if(hidden)away+=performance.now()-hidden;hidden=0;emit('show');void drain()}
+  if(document.hidden){
+    if(!hidden)hidden=performance.now();
+    add([clock(),'beat']);
+    queueMicrotask(()=>flush(true));
+  } else {
+    if(hidden)away+=performance.now()-hidden;
+    hidden=0;
+    void drain();
+  }
 });
 addEventListener('pagehide',e=>{emit(e.persisted?'freeze':'exit');flush(true)});
-addEventListener('pageshow',e=>{if(e.persisted)emit('thaw')});
+addEventListener('pageshow',e=>{
+  if(e.persisted&&!document.hidden&&hidden){away+=performance.now()-hidden;hidden=0}
+});
 addEventListener('online',()=>{retry=0;void drain()});
 addEventListener('storage',e=>{if(e.key===key+'consent'&&e.newValue==='no'&&enabled)disable()});
+addEventListener('profile-resetting',()=>{
+  disable();
+  for(const entry of Object.keys(localStorage))if(entry.startsWith(keyPrefix))localStorage.removeItem(entry);
+});
 setInterval(()=>{if(session&&!document.hidden){emit('beat');flush()}else if(enabled&&queued.size)void drain()},28000+Math.random()*4000);
 setInterval(()=>{if(enabled&&remote&&retry&&Date.now()>=retry)void drain()},5000);
 updateBadge();
-document.addEventListener('DOMContentLoaded',()=>{
-  notice();
+document.addEventListener('DOMContentLoaded',async()=>{
+  if (nick && (read('consent')==='yes' || read('returning')==='yes')) {
+    if (read('consent')==='yes') begin();
+    await window.playerProfile?.start(nick);
+    if(!window.playerProfile?.resetting)document.getElementById('play').click();
+  } else notice();
 },{once:true});
 })();

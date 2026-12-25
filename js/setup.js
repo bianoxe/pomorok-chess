@@ -22,7 +22,7 @@ function buildPuzzleScene(scene,sky) {
     skyLayer(sky.querySelector('.balloon').nextElementSibling.cloneNode(true),'cloud'));
 }
 
-function createSetup(lobby, gameSound) {
+function createSetup(lobby, gameSound, navigation) {
   const { hover } = motion;
   const root = lobby.querySelector('.game-setup');
   const panel = root.querySelector('.match');
@@ -57,29 +57,28 @@ function createSetup(lobby, gameSound) {
   const light = board.querySelector('.board-light');
   const sidebar = lobby.querySelector('.sidebar');
   const menu = root.querySelector('.open-nav');
-  const narrow = matchMedia('(max-width:940px)');
+  const albums=root.querySelector('.play-albums');
+  const startAlbum=albums.querySelector('.album-start');
+  const progressAlbum=albums.querySelector('.album-progress');
+  const armyAlbum=albums.querySelector('.album-army');
+  const picker=root.querySelector('.play-picker');
+  const playBack=root.querySelector('.play-back');
+  const matchTitle=panel.querySelector('#match-title');
   const sections = sidebar.querySelector('.sections');
   const launch = panel.querySelector('.launch');
   const details=panel.querySelector('.details-toggle');
   const links=panel.querySelector('.play-links');
-  links.querySelector('.play-guide').onclick=()=>sections.querySelector('[data-section=learn]').click();
-  const unknown=board.querySelector('.unknown');
+  links.querySelector('.play-guide').onclick=()=>select('learn');
   const dice=panel.querySelector('[data-policy=auto] svg').cloneNode(true);
   const rival=board.querySelector('.rival-tag');
   const home=board.querySelector('.preview-edit');
   rival.prepend(dice);
-  unknown.append(dice.cloneNode(true));
-  for (let i=0;i<16;i++) {
-    const token=document.createElement('i');
-    token.textContent='?';
-    unknown.append(token);
-  }
   rival.setAttribute('aria-expanded','false');
-  rival.onclick=()=>details.click();
+  rival.onclick=()=>motion.wide.matches?drawerPanel.scrollIntoView({block:'nearest'}):details.click();
   const drawerPanel=panel.querySelector('.match-drawer');
   function expandDetails(on) {
     window.demoLog?.emit('details',+on);
-    drawerPanel.inert=!on;
+    drawerPanel.inert=motion.wide.matches && !on;
     panel.classList.toggle('expanded',on);
     details.setAttribute('aria-expanded',String(on));
     rival.setAttribute('aria-expanded',String(on));
@@ -94,7 +93,6 @@ function createSetup(lobby, gameSound) {
   const state = { mode:'bot', policy:'auto', time:'3', side:'white' };
   const model=startArmies();
   const configure=panel.querySelector('.configure');
-  const playTab=sections.querySelector('[data-section=play]');
   const armyTab=sections.querySelector('[data-section=armies]');
   const hint=board.querySelector('.army-hint');
   const pointer=document.createElement('span');
@@ -113,27 +111,8 @@ function createSetup(lobby, gameSound) {
       armyTab.append(pointer);
     } else pointer.remove();
   }
-  function guidePicker(picker,selected) {
-    if (!guiding) return;
-    armyTab.removeAttribute('aria-description');
-    if (selected!==null) {
-      const card=picker.querySelector('.piece-card:not(.equipped,.unavailable)');
-      if (card) {
-        hint.hidden=true;
-        card.append(pointer);
-        return model.cells[selected]?'Выбери замену':'Выбери фигуру';
-      }
-    }
-    // A full budget or a unique piece can rule out every replacement on a square.
-    const index=[3,4,2,5,1,6,0,7,11,12,10,13,9,14,8,15].find(i=>
-      model.cells[i] && armyGroup(i).pieces.some(kind=>{
-        if (kind===model.cells[i]) return false;
-        const result=model.preview({kind,from:null},i);
-        return result && !result.blocked;
-      }));
-    hint.hidden=false;
-    hint.textContent=selected===null?'Нажми на любую фигуру':'Выбери другую фигуру на доске';
-    army[index ?? 12].cell.append(pointer);
+  function guidePicker() {
+    showHint(null);
   }
   function finishHint() {
     if (!guiding) return;
@@ -144,7 +123,7 @@ function createSetup(lobby, gameSound) {
   const still=()=>motion.reduced.matches;
   const spring=(draw,k,drag)=>motion.spring(draw,k,drag,still);
   function syncMotion() {
-    const enabled=!motion.reduced.matches && playTab.hasAttribute('aria-current');
+    const enabled=!motion.reduced.matches && navigation.section==='play';
     for (const el of [panel,board]) el.classList.toggle('with-play-motion',enabled);
   }
   motion.reduced.addEventListener('change',syncMotion);
@@ -154,23 +133,19 @@ function createSetup(lobby, gameSound) {
   for (const track of tracks) addArmyButtons(track);
   const slot=key=>picks[key]??model.current;
   const template=key=>model.template(slot(key));
-  function overBudgetSlot() {
-    if (state.mode==='online') return;
-    const selected=state.mode==='friend' ? [slot('w'),slot('b')] : [model.current];
-    if (state.mode==='bot' && state.policy==='custom') selected.push(slot('bot'));
-    return selected.find(i=>model.templateCost(i)>model.limit);
-  }
   function playerArmy() {
     if (editing) return model.cells;
     return state.mode==='friend'?template('w'):model.cells;
   }
+  // Keep the draw stable while changing colour, difficulty or the player's army.
+  let randomOpponent;
   function opponentArmy() {
     if (state.mode==='friend') return template('b');
     if (state.mode!=='bot') return null;
     switch (state.policy) {
       case 'mirror': return model.cells.slice();
       case 'custom': return template('bot');
-      default: return null;
+      default: return randomOpponent??=randomArmy();
     }
   }
   const away=document.createElement('div');
@@ -197,6 +172,15 @@ function createSetup(lobby, gameSound) {
     if (kind===previous && side===img.dataset.side) return;
     if (!kind && !previous) {img.hidden=true;return}
     const cell=img.parentElement;
+    // A second tap can arrive before the incoming piece is visible. Keep
+    // the current wave and replace only its destination in that case.
+    if (animate && kind && previous && cell.parentElement===away &&
+        img.arrival?.playState==='running' && getComputedStyle(img).opacity==='0') {
+      img.dataset.kind=kind;
+      img.dataset.side=side;
+      img.src=pieceArt(side,kind);
+      return;
+    }
     const delay=waveDelay(i)*.62;
     const direction=cell.parentElement===away?-1:1;
     const hidden={opacity:0,translate:'0 '+(direction*26)+'%',scale:.7};
@@ -225,8 +209,6 @@ function createSetup(lobby, gameSound) {
   }
   function refreshPair() {
     const opponent=editing || learning || state.mode==='online'?null:opponentArmy();
-    unknown.hidden=editing || learning || state.mode!=='bot' || !!opponent;
-    unknown.classList.toggle('pale',color()==='black');
     const wasVisible=away.classList.contains('visible');
     away.classList.toggle('visible',!!opponent);
     if (!opponent) return;
@@ -238,14 +220,22 @@ function createSetup(lobby, gameSound) {
   }
   // Lessons and replay each use a copy of the empty arena.
   const lessonSource=lobby.querySelector('.game-room .arena').cloneNode(true);
-  const openPlay=()=>sections.querySelector('[data-section=play]').click();
-  const archive=createHistory(root,board,lessonSource,openPlay,saved=>game.resume(saved,openPlay));
+  const archive=createHistory(root,board,lessonSource,openMatch,saved=>game.resume(saved,openMatch));
+  const ranking=createRanking(root);
   let lessons;
   function prepareLessons() {
     lessons??=createPieceGuide(root,board,lessonSource,gameSound);
   }
   let learning=false;
+  let wifiMatch=false;
   const game = createGame(lobby, gameSound, ()=>{
+    if (wifiMatch) {
+      const online=wifiMatch==='online';
+      wifiMatch=false;
+      if (online) select('play',false,'picker');
+      else openFriends();
+      return;
+    }
     drawer(false);
     showArmy(true);
     launch.focus({preventScroll:true});
@@ -268,10 +258,6 @@ function createSetup(lobby, gameSound) {
       cell.append(img);
       return img;
     });
-    const rookie=document.createElement('i');
-    rookie.className='rookie';
-    rookie.hidden=true;
-    cell.append(rookie);
     formation.append(cell);
     const lift = spring(v=>{
       const height = Math.tanh(v)*(.14);
@@ -282,7 +268,7 @@ function createSetup(lobby, gameSound) {
       if (event.pointerType==='mouse' && !root.classList.contains('dragging')) lift.aim(.7);
     });
     cell.addEventListener('pointerleave',()=>lift.aim(0));
-    army.push({cell,pieces,rookie,royal:i===11 || i===12,delay:col*.055+(i<8 ? .075 : 0),phase:-1});
+    army.push({cell,pieces,royal:i===11 || i===12,delay:col*.055+(i<8 ? .075 : 0),phase:-1});
   }
   function paint(animateChanges=false) {
     refreshPair();
@@ -292,7 +278,6 @@ function createSetup(lobby, gameSound) {
       const kinds = [cells[i],cells[i<8 ? 7-i : 23-i]];
       unit.cell.classList.toggle('vacant',!kinds[view]);
       unit.royal = kinds[0]!==kinds[1];
-      unit.rookie.hidden=kinds[view]!=='chicken';
       unit.pieces.forEach((img,j)=>{
         const animate=animateChanges && j===view && changeSide.goal===view;
         swapPreview(img,kinds[j],j?'b':'w',i,animate);
@@ -308,8 +293,6 @@ function createSetup(lobby, gameSound) {
       const arc = Math.sin(phase*Math.PI)**2;
       const tilt = Math.sin(phase*2*Math.PI)*arc;
       const reveal = Math.max(0,Math.min(1,(phase-.25)/.5));
-      const visiblePiece=unit.pieces[+(reveal>=.5)];
-      unit.rookie.hidden=visiblePiece.hidden || visiblePiece.dataset.kind!=='chicken';
       const turn = unit.royal ? Math.sin(reveal*Math.PI)**2 : 0;
       const width = 1-arc*.08-turn*(.62);
       const pose = phase===0 || phase===1 ? '' :
@@ -346,17 +329,14 @@ function createSetup(lobby, gameSound) {
     }
   }
   function updateBanner() {
-    const over=overBudgetSlot();
-    panel.classList.toggle('repair',over!==undefined);
-    const action=over!==undefined?'Исправить армию '+(over+1)+' · +'+(model.templateCost(over)-model.limit):
-      state.mode==='online'?'Онлайн · скоро':state.mode==='friend'?'Играть вдвоём':'Играть с ботом';
+    const action=state.mode==='online'?'Онлайн · скоро':state.mode==='friend'?'Играть вдвоём':'Играть с ботом';
+    launch.disabled=state.mode==='online';
     launch.querySelector('span').textContent=action;
     launch.setAttribute('aria-label',action);
-    const name=over!==undefined?'Вне лимита':'Изменить фигуры';
-    const note=over!==undefined?'Армия '+(over+1)+' · '+model.templateCost(over)+' из '+model.limit:
-      state.mode==='friend'?'Белые · Армия '+(slot('w')+1):'Армия '+(model.current+1);
+    const name='Изменить фигуры';
+    const note=state.mode==='friend'?'Белые · Армия '+(slot('w')+1):'Армия '+(model.current+1);
     details.querySelector('span').textContent=state.mode==='friend'?'Выбрать армии':'Настройки бота';
-    details.setAttribute('aria-label',state.mode==='friend'?'Выбрать армии белых и чёрных':'Настройки бота — сложность и фигуры');
+    details.setAttribute('aria-label',state.mode==='friend'?'Выбрать армии белых и чёрных':'Настройки бота — сложность и армия');
     configure.querySelector('strong').textContent=name;
     configure.querySelector('small').textContent=note;
     configure.setAttribute('aria-label',name+'. '+note);
@@ -367,9 +347,9 @@ function createSetup(lobby, gameSound) {
     rival.querySelector('span').textContent=local?'Вдвоём на одном экране':
       state.policy==='auto'?'Бот · Случайная армия':state.policy==='mirror'?'Бот · Как у тебя':'Бот · Армия '+(slot('bot')+1);
     rival.setAttribute('aria-label',rival.textContent+'. '+details.getAttribute('aria-label'));
-    home.querySelector('span').textContent=local?'Белые ходят первыми':black?'Ты играешь чёрными':'Ты играешь белыми';
+    home.querySelector('span').textContent=note;
     home.classList.toggle('dark',black);
-    home.setAttribute('aria-label',home.querySelector('span').textContent+'. '+name);
+    home.setAttribute('aria-label',note+'. '+name);
     const lineup=playerArmy();
     const art=[lineup[10] || lineup[8],lineup[11] || lineup[13],lineup[12]];
     configure.querySelectorAll('img').forEach((img,i)=>{
@@ -390,13 +370,13 @@ function createSetup(lobby, gameSound) {
     board.setAttribute('role','group');
     const both=away.classList.contains('visible');
     board.setAttribute('aria-label',editing?'Расстановка армии':both?'Начальная расстановка обеих армий':
-      'Начальная расстановка '+(black?'чёрных':'белых')+' фигур'+(unknown.hidden?'':', случайная армия бота'));
+      'Начальная расстановка '+(black?'чёрных':'белых')+' фигур');
     formation.setAttribute('aria-hidden',String(!editing));
     if (immediate || still()) changeSide.snap(+black);
     else if (changeSide.goal!==+black) {
-      if (motion.phone.matches && !editing) turnPhoneArmy(black);
-      else if (motion.phone.matches) changeSide.snap(+black);
-      else changeSide.aim(+black);
+      if (motion.wide.matches) changeSide.aim(+black);
+      else if (!editing) turnPhoneArmy(black);
+      else changeSide.snap(+black);
     }
   }
 
@@ -415,6 +395,21 @@ function createSetup(lobby, gameSound) {
     lightY.aim(((event.clientY-rect.top)/rect.height-.5)*85);
   });
   root.addEventListener('scroll',()=>{bounds=null},{passive:true});
+
+  function rollDice(icon) {
+    // A second tap picks up the current angle, even halfway through a roll.
+    const start=parseFloat(getComputedStyle(icon).rotate) || 0;
+    const end=Math.round(start/360)*360+360;
+    icon.roll?.cancel();
+    icon.roll=icon.animate([
+      {rotate:start+'deg',translate:'0 0',scale:'1',easing:'ease-in'},
+      {rotate:(start+18)+'deg',translate:'0 5%',scale:'1.08 .87',offset:.1,easing:'ease-out'},
+      {rotate:(start+(end-start)*.62)+'deg',translate:'0 -16%',scale:'1.12',offset:.43,easing:'ease-in'},
+      {rotate:(end+12)+'deg',translate:'0 4%',scale:'1.08 .9',offset:.74,easing:'ease-out'},
+      {rotate:(end-5)+'deg',translate:'0 -3%',scale:'1',offset:.88},
+      {rotate:end+'deg',translate:'0 0',scale:'1'}
+    ],{id:'dice-roll',duration:540});
+  }
 
   function bindGesture(button) {
     const icon = button.querySelector('svg,img');
@@ -477,6 +472,11 @@ function createSetup(lobby, gameSound) {
     }
     button.addEventListener('click',()=>{
       if (still()) return;
+      if (button.dataset.policy==='auto') {
+        rollDice(icon);
+        if (!dice.hidden) rollDice(dice);
+        return;
+      }
       if (motion.phone.matches) {
         // Transform the SVG viewport in one layer. Moving its internal paths
         // independently makes Chrome lay out the document on every frame.
@@ -509,21 +509,15 @@ function createSetup(lobby, gameSound) {
   levelInput.addEventListener('input',showLevel);
   levelInput.addEventListener('input',()=>window.demoLog?.emit('level',+levelInput.value));
   showLevel();
-  // On phones the board and settings share one column. Reserve exactly
-  // the height of the controls, including wrapped text and font changes.
-  new ResizeObserver(([entry])=>{
-    if (motion.phone.matches) return;
-    const height = entry.borderBoxSize?.[0]?.blockSize ?? panel.offsetHeight;
-    root.style.setProperty('--match-height',Math.ceil(height)+'px');
-  }).observe(panel);
   const friendSettings=panel.querySelector('.friend-options');
   const infinite=panel.querySelector('[data-time=infinite]');
   function updateMode() {
     const friend = state.mode==='friend';
+    matchTitle.textContent=friend?'На одном устройстве':'С ботом';
     const vsBot = state.mode==='bot';
     const online=!friend && !vsBot;
     panel.classList.toggle('online',online);
-    onlineInfo.hidden=!online;
+    onlineInfo.hidden=!online && root.dataset.playPage!=='online';
     configure.inert=online;
     infinite.inert=!friend;
     if (online) expandDetails(false);
@@ -549,13 +543,16 @@ function createSetup(lobby, gameSound) {
       else slide.aim(index);
     }
     mark(initial,true);
-    buttons.forEach((button,i)=>{
-      button.addEventListener('click',()=>{
-        if (slide.goal===i) return;
-        mark(i);
-        window.demoLog?.emit('choice',key,button.dataset[key],track.dataset.army||'');
-        choose(button.dataset[key]);
-      });
+    function selectValue(value) {
+      const index=buttons.findIndex(button=>button.dataset[key]===value);
+      if (index<0) return;
+      if (slide.goal!==index) mark(index);
+      else if (!buttons[index].hasAttribute('data-repeat')) return;
+      window.demoLog?.emit('choice',key,value,track.dataset.army||'');
+      choose(value);
+    }
+    buttons.forEach(button=>{
+      button.addEventListener('click',()=>selectValue(button.dataset[key]));
       button.addEventListener('keydown',event=>{
         if (event.altKey || event.metaKey || event.ctrlKey) return;
         if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return;
@@ -567,26 +564,43 @@ function createSetup(lobby, gameSound) {
         next.click();
       });
     });
-    return mark;
+    return {mark,selectValue};
   }
-  updateMode();
-  for (const key of ['mode','time','side','policy']) {
+  const {selectValue:selectOpponent}=bindChoices(panel.querySelector('.modes'),'mode',0,value=>{
+    state.mode=value;
+    updateMode();
+    showArmy();
+  });
+  for (const key of ['time','side','policy']) {
     const track=panel.querySelector('[data-'+key+']').parentElement;
     bindChoices(track,key,0,value=>{
+      if (key==='policy' && value==='auto') {
+        const previous=opponentArmy();
+        do {
+          randomOpponent=randomArmy();
+        } while (randomOpponent.every((kind,i)=>kind===previous[i]));
+      }
       state[key]=value;
       if (key==='time') return;
-      if (key==='mode') updateMode();
       if (key==='policy') {
         panel.querySelector('#bot-templates').inert=value!=='custom';
-
       }
       showArmy();
     });
   }
   const syncPicks=[];
+  function syncMatchLayout() {
+    drawerPanel.inert=motion.wide.matches && !panel.classList.contains('expanded');
+    if (!motion.wide.matches && state.mode==='online') {
+      selectOpponent('bot');
+    } else updateMode();
+    if (!game.active && !learning) updateBanner();
+  }
+  syncMatchLayout();
+  motion.wide.addEventListener('change',syncMatchLayout);
   for (const track of tracks) {
     const key=track.dataset.army;
-    const mark=bindChoices(track,'slot',model.current,value=>{
+    const {mark}=bindChoices(track,'slot',model.current,value=>{
       picks[key]=Number(value);
       showArmy();
     });
@@ -594,26 +608,34 @@ function createSetup(lobby, gameSound) {
   }
   launch.addEventListener('click',()=>{
     if (state.mode==='online') return;
-    root.scrollTop=0;
+    prepareArmy(startConfiguredGame);
+  });
+  function startConfiguredGame(army,secondArmy) {
     const local=state.mode==='friend';
     const options={variant:'army',local,side:color()};
     if (local) options.time=state.time==='infinite'?null:Number(state.time);
     else options.level=levelInput.valueAsNumber;
-    if (overBudgetSlot()!==undefined) return configure.click();
-    options.army=playerArmy().slice();
-    if (local) options.secondArmy=opponentArmy();
-    else options.botArmy=opponentArmy();
+    options.army=army;
+    if (local) options.secondArmy=secondArmy ?? opponentArmy();
+    else {
+      options.botArmy=opponentArmy();
+      if (state.policy==='auto') {
+        options.randomBotArmy=true;
+        randomOpponent=null;
+      }
+    }
     game.start(options);
-  });
+  }
 
-  const editor = createArmyEditor({root,army,model,paint,guidePicker,finishHint});
+  const editor = createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsland,onChange:updateArmyStart});
   showArmy(true);
   model.watch(()=>{
-    if (editing) editor.refresh();
+    if (editing) editor.refresh()
     else if (!game.active) showArmy();
   });
   // Both screens follow one reversible timeline, with a clean hand-off at its midpoint.
   const collection = root.querySelector('.collection');
+  let restoreHelpFocus;
   const pageTurn = motion.spring(v=>{
     const t=Math.min(1,Math.max(0,v));
     const enter=Math.max(0,t*2-1), exit=Math.max(0,1-t*2);
@@ -623,21 +645,35 @@ function createSetup(lobby, gameSound) {
     panel.classList.toggle('offstage',exit===0);
     collection.classList.toggle('offstage',enter===0);
     collection.style.setProperty('--arrive',1-enter);
+    if (enter>0 && restoreHelpFocus) {
+      restoreHelpFocus.focus({preventScroll:true});
+      restoreHelpFocus=null;
+    }
   },190,25);
   pageTurn.snap(0);
-  // Keep the existing navigation intact on desktop. On narrow displays
-  // it opens over the preview, with the same buttons and keyboard behaviour.
-  function drawer(open,focus=false) {
-    const visible = narrow.matches && open;
+  motion.wide.addEventListener('change',()=>{
+    if (game.active) return;
+    if (motion.wide.matches && root.dataset.playPage==='match') expandDetails(true);
+    drawer(false);
+  });
+  function drawer(visible,focus=false) {
+    if (motion.wide.matches) visible=false;
     window.demoLog?.emit('drawer',+visible);
     lobby.classList.toggle('show-nav',visible);
-    sidebar.inert = narrow.matches && !motion.phone.matches && !visible;
+    navigation.syncCurrent();
+    sidebar.inert=false;
     menu.setAttribute('aria-expanded',String(visible));
-    panel.inert = visible || editing || learning || archive.active || !puzzles.hidden;
+    const page=root.dataset.playPage;
+    albums.inert=visible || page!=='albums';
+    picker.inert=visible || page!=='picker';
+    playBack.inert=visible;
+    const outsideMatch=['chapter','albums','picker','online'].includes(page);
+    chapter.drawer(visible);
+    panel.inert = visible || outsideMatch || editing || learning || archive.active || ranking.active || !puzzles.hidden;
     puzzles.inert=visible;
     archive.drawer(visible);
-    board.inert=visible;
-    onlineInfo.inert=visible || editing || learning || archive.active || !puzzles.hidden;
+    board.inert=visible || outsideMatch || ranking.active;
+    onlineInfo.inert=visible || page==='chapter' || editing || learning || archive.active || !puzzles.hidden;
     lessons?.drawer(visible);
     editor.enable(editing && !visible);
     collection.inert=visible || !editing;
@@ -645,39 +681,183 @@ function createSetup(lobby, gameSound) {
     root.querySelector('.phone-sound').inert=visible;
     if (focus) (visible ? sections.querySelector('[aria-current]') : menu).focus({preventScroll:true});
   }
-  let budgetRepair=null;
-  let fromEditor=false;
-  const lessonLink=root.querySelector('.slot-lesson');
-  lessonLink.onclick=()=>{
-    const kind=lessonLink.dataset.kind;
-    if (!kind) return;
-    fromEditor=true;
-    sections.querySelector('[data-section=learn]').click();
-    lessons.fromArmy(kind,()=>{
-      sections.querySelector('[data-section=armies]').click();
-      lessonLink.focus({preventScroll:true});
-    });
-  };
-  function select(section) {
-    window.demoLog?.emit('screen',section);
-    syncMotion();
-    // Opening an opponent's expensive template must not equip it for the player.
-    if (section!=='learn') fromEditor=false;
-    if (budgetRepair && section!=='armies' && !fromEditor) {
-      if (model.current===budgetRepair.index)
-        collection.querySelectorAll('.squads button')[budgetRepair.previous].click();
-      budgetRepair=null;
+  let editorOrigin,preparation;
+  const done=root.querySelector('.army-done');
+  const fillStatus=done.querySelector('.army-fill');
+  function updateArmyStart() {
+    const filled=model.cells.filter(Boolean).length;
+    const over=armyCost(model.cells)>armyLimit;
+    const block=over?'budget':filled!==16?'cells':'';
+    if(preparation&&block&&!preparation.blocks.has(block)){
+      preparation.blocks.add(block);
+      window.demoLog?.emit('choice','armyBlock',block,filled);
     }
+    done.disabled=!!preparation && !!block;
+    fillStatus.hidden=!done.disabled && preparation?.side!=='b';
+    fillStatus.textContent=over?'Превышен бюджет':preparation?.side==='b'?'Чёрные · '+filled+'/16':'Заполни армию · '+filled+'/16';
+  }
+  function prepareArmy(start,back=openMatch,side='w',white=null) {
+    preparation={start,back,side,white,entered:window.demoLog?.activeMs,blocks:new Set(),committed:false};
+    window.demoLog?.emit('choice','armyEditor',side,null);
+    root.classList.add('preparing');
+    done.querySelector('span').textContent='Начать';
+    if (back===openMatch) editLineup(side);
+    else select('armies');
+    updateArmyStart();
+  }
+  function clearPreparation() {
+    if(preparation&&!preparation.committed)window.demoLog?.emit('choice','armyExit',preparation.side,null);
+    preparation=null;
+    root.classList.remove('preparing');
+    done.querySelector('span').textContent='Готово';
+    updateArmyStart();
+  }
+  done.onclick=()=>{
+    if (!preparation) return finishEditing();
+    if (!filledArmy(model.cells)||armyCost(model.cells)>armyLimit) return;
+    const {start,back,side,white}=preparation;
+    const selected=model.cells.slice();
+    preparation.committed=true;
+    window.demoLog?.emit('choice','armyStart',armyCost(selected),preparation.side);
+    const active=window.demoLog?.activeMs;
+    if(active!=null&&preparation.entered!=null)window.demoLog.emit('choice','armyReadyMs',Math.max(0,active-preparation.entered),null);
+    if (start===startConfiguredGame && state.mode==='friend' && side==='w' && !filledArmy(template('b'))) {
+      picks.w=model.current;
+      prepareArmy(start,back,'b',selected);
+      return;
+    }
+    finishEditing();
+    start(white ?? selected,white?selected:undefined);
+  };
+  let armyIsland,firstTrainingView=false;
+  function openIsland(kind,button) {
+    armyIsland={kind,button};
+    openChapter(false,true);
+  }
+  function leaveChapter() {
+    if (!armyIsland) {
+      const first=firstTrainingView;
+      firstTrainingView=false;
+      returnToAlbums(progressAlbum);
+      if (first) wifi.restore();
+      return;
+    }
+    const {button}=armyIsland;
+    select('armies',true);
+    armyIsland=null;
+    const origin=button.getClientRects().length?button:root.querySelector('.slot-help');
+    if (collection.contains(origin) && collection.classList.contains('offstage')) restoreHelpFocus=origin;
+    else origin?.focus({preventScroll:true});
+  }
+  const chapter=createProgression(root,lessonSource,tiles,gameSound,leaveChapter,(kind,practice)=>{
+    select('learn',!!armyIsland);
+    if (practice) return lessons.fromArmy(kind,leaveChapter);
+    lessons.fromIsland(kind,finished=>openChapter(finished,!!armyIsland));
+  });
+  function playPage(page) {
+    if (root.dataset.playPage==='chapter' && page!=='chapter') chapter.close();
+    if (page) root.dataset.playPage=page;
+    else delete root.dataset.playPage;
+    window.demoLog?.emit('choice','playPage',page,null);
+    onlineInfo.hidden=page!=='online' && state.mode!=='online';
+    root.scrollTop=0;
+  }
+  function openMatch() {
+    select('play',false,'match');
+    if (motion.wide.matches) expandDetails(true);
+  }
+  function openFriends() {
+    select('play',false,'picker');
+    wifi.show('friends');
+    playBack.setAttribute('aria-label','Назад');
+  }
+  const wifi=createWifi(picker,model,game,openFriends,()=>{
+    selectOpponent('friend');
+    openMatch();
+  },online=>{
+    wifiMatch=online?'online':'friend';
+    selectOpponent('friend');
+    openMatch();
+  },(start,view)=>{
+    const code=picker.querySelector('#room-pin').value;
+    prepareArmy(start,()=>{
+      select('play',false,'picker');
+      wifi.show(view);
+      if (view==='join') {
+        const pin=picker.querySelector('#room-pin');
+        pin.value=code;
+        pin.dispatchEvent(new Event('input'));
+      }
+    });
+  });
+  startAlbum.onclick=()=>{
+    const keyboard=startAlbum.matches(':focus-visible');
+    select('play',false,'picker');
+    if (keyboard) picker.querySelector('button').focus({preventScroll:true});
+  };
+  progressAlbum.onclick=()=>openChapter();
+  armyAlbum.onclick=()=>armyTab.click();
+  picker.addEventListener('click',event=>{
+    const button=event.target.closest('[data-opponent]');
+    if (!button || picker.inert) return;
+    const keyboard=button.matches(':focus-visible');
+    const opponent=button.dataset.opponent;
+    if (opponent==='friend') openFriends();
+    else if (opponent==='online') prepareArmy(wifi.search,()=>select('play',false,'picker'));
+    else {
+      selectOpponent(opponent);
+      openMatch();
+    }
+    if (keyboard) playBack.focus({preventScroll:true});
+  });
+  function openChapter(finished=false,viaIsland=false) {
+    select('progress',viaIsland);
+    chapter.open(finished,armyIsland?.kind);
+  }
+  function returnToAlbums(button) {
+    select('play');
+    button.focus({preventScroll:true});
+  }
+  function returnToPicker() {
+    if (root.dataset.playPage==='match' && state.mode==='friend') return openFriends();
+    const opponent=root.dataset.playPage==='online'?'online':state.mode;
+    select('play',false,'picker');
+    picker.querySelector('[data-opponent='+opponent+']').focus({preventScroll:true});
+  }
+  playBack.onclick=()=>{
+    if (editing) return finishEditing();
+    if (root.dataset.playPage==='picker') {
+      if (!wifi.back()) returnToAlbums(startAlbum);
+      else if (picker.dataset.view==='opponents') playBack.setAttribute('aria-label','В главное меню');
+      return;
+    }
+    returnToPicker();
+  };
+  function select(section,viaIsland=false,playView='albums') {
+    if (preparation && section!=='armies' && section!=='learn' && !viaIsland) clearPreparation();
+    if (root.dataset.playPage==='picker' && !wifiMatch) wifi.cancel();
+    if (playView==='picker') wifi.show('opponents');
+    restoreHelpFocus=null;
+    if (viaIsland && section==='progress' && !motion.wide.matches) navigation.select('learn');
+    else if (!motion.wide.matches || section!=='learn') navigation.select(section);
+    const progress=section==='progress';
+    if (progress) section='play';
+    window.demoLog?.emit('screen',progress?'progress':section);
+    syncMotion();
+    if (!viaIsland) armyIsland=null;
+    if (section==='armies' && !editing && !viaIsland) editorOrigin=root.dataset.playPage;
     learning = section==='learn';
     editing=section==='armies';
-    if (!editing && (!motion.phone.matches || section==='play')) syncPicks.forEach(sync=>sync());
-    if (motion.phone.matches) {
-      // Phone pages animate locally. Avoid rewriting inherited styles across every card.
-      if (pageTurn.goal!==+editing) pageTurn.snap(+editing);
-    } else if (pageTurn.goal!==+editing) pageTurn.aim(+editing);
+    playPage(progress?'chapter':section==='play'?playView:editing?'army':null);
+    playBack.setAttribute('aria-label',editing?'Назад':playView==='picker'?'В главное меню':'К выбору соперника');
+    if (section==='play') syncPicks.forEach(sync=>sync());
+    if (pageTurn.goal!==+editing) {
+      if (motion.wide.matches) pageTurn.aim(+editing);
+      else pageTurn.snap(+editing);
+    }
     puzzles.hidden=section!=='puzzles';
     root.classList.toggle('puzzling',!puzzles.hidden);
-    playing = section==='play' || editing || learning || section==='history' || !puzzles.hidden;
+    playing = section==='play' || editing || learning || section==='profile' || section==='leaders' || !puzzles.hidden;
     root.classList.toggle('learning',learning);
     if (learning) prepareLessons();
     lessons?.enable(learning);
@@ -685,21 +865,27 @@ function createSetup(lobby, gameSound) {
     if (!editing) showHint(section);
     root.inert = !playing;
     if (section==='play' || editing) showArmy();
-    archive.enable(section==='history');
+    archive.enable(section==='profile');
+    ranking.select(section);
     drawer(!playing);
     root.scrollTop=0;
   }
   function finishEditing() {
-    sections.querySelector('[data-section=play]').click();
-    configure.focus({preventScroll:true});
+    if (preparation) {
+      const {back}=preparation;
+      if (back===openMatch && state.mode==='friend') picks[preparation.side]=model.current;
+      return back();
+    }
+    if (editorOrigin!=='match') return returnToAlbums(armyAlbum);
+    openMatch();
+    home.focus({preventScroll:true});
   }
-  configure.onclick=()=>{
-    const over=overBudgetSlot();
-    const index=over ?? (state.mode==='friend'?picks.w:undefined);
-    if (over!==undefined && over!==model.current) budgetRepair={index,previous:model.current};
-    sections.querySelector('[data-section=armies]').click();
+  function editLineup(side='w') {
+    const index=state.mode==='friend'?picks[side]:undefined;
+    select('armies');
     if (editing && index!==undefined) collection.querySelectorAll('.squads button')[index].click();
-  };
+  }
+  configure.onclick=()=>editLineup();
   home.onclick=()=>configure.click();
   // A tap on a home square opens that exact piece, including the flipped black view.
   formation.addEventListener('click',event=>{
@@ -712,20 +898,26 @@ function createSetup(lobby, gameSound) {
     if (editing) army[index].cell.click();
   });
   sidebar.querySelector('.close-nav').onclick=()=>drawer(false,true);
-  sections.addEventListener('click',event=>{
+  sidebar.addEventListener('click',event=>{
     const button = event.target.closest('[data-section]');
-    if (!button || button.dataset.section==='settings') return;
-    const focus = narrow.matches && button.matches(':focus-visible');
-    select(button.dataset.section);
-    if (playing && focus) menu.focus({preventScroll:true});
+    if (!button) return;
+    const focus = button.matches(':focus-visible');
+    const section=button.dataset.section;
+    if (section==='play' && motion.wide.matches && root.dataset.playPage==='albums') startAlbum.click();
+    else if (section==='armies' && motion.wide.matches && root.dataset.playPage==='match') editLineup();
+    else if (section==='progress') openChapter();
+    else select(section);
+    if (playing && focus && !sections.contains(button)) menu.focus({preventScroll:true});
   });
-  narrow.addEventListener('change',()=>{if (!game.active) drawer(!playing)});
-  motion.phone.addEventListener('change',()=>{if (!game.active) drawer(!playing)});
-  menu.addEventListener('click',()=>drawer(true,true));
+  menu.addEventListener('click',()=>select('profile'));
   root.addEventListener('click',event=>{
     if (event.target===root && playing && lobby.classList.contains('show-nav')) drawer(false,true);
   });
   if(window.replayView)Object.assign(window.replayView,{drawer,expandDetails,
+    progression(){if(root.dataset.playPage!=='chapter')openChapter()},
+    playPage(page){if(['albums','picker','match','online'].includes(page))select('play',false,page)},
+    pickerView(view){wifi.show(view)},
+    searchTime(seconds,estimate){wifi.replayTime(seconds,estimate)},
     army(current,teams){
       model.replay(current,teams);showArmy(true);if(editing)editor.refresh();
     }
@@ -733,8 +925,16 @@ function createSetup(lobby, gameSound) {
   drawer(false);
   return {
     enter() {
-      select(sections.querySelector('[aria-current]').dataset.section);
+      const firstTraining=window.demoLog?.openFirstTraining;
+      if (firstTraining) {
+        firstTrainingView=true;
+        openChapter();
+        window.demoLog.firstTrainingOpened();
+      } else if (motion.wide.matches) select('play');
+      else if (navigation.section==='progress') openChapter();
+      else select(navigation.section);
       root.scrollTop = panel.scrollTop = 0;
+      if (!firstTraining) wifi.restore();
     },
     idle() {
       // Warm up the hidden catalogue only after the presentation and the
@@ -754,84 +954,219 @@ function createSetup(lobby, gameSound) {
       if (!lobby.classList.contains('show-nav')) {
         if (archive.escape()) return true;
         if (editing) {finishEditing();return true}
-        if (!learning && playing && !panel.inert && panel.classList.contains('expanded')) {
-          expandDetails(false);
-          details.focus({preventScroll:true});
+        if (root.dataset.playPage==='chapter') {chapter.back();return true}
+        if (root.dataset.playPage==='picker') {playBack.click();return true}
+        if (root.dataset.playPage==='match' || root.dataset.playPage==='online') {
+          returnToPicker();
           return true;
         }
       }
       if (learning && lessons?.escape()) return true;
-      if (!narrow.matches || !playing || !lobby.classList.contains('show-nav')) return false;
+      if (!playing || !lobby.classList.contains('show-nav')) return false;
       drawer(false,true);
       return true;
     }
   };
 }
 
-function setupPhone(lobby) {
+function createRanking(root) {
+  const screen=root.querySelector('.rating-screen');
+  const status=screen.querySelector('.rank-status');
+  const table=screen.querySelector('.rating-table'), body=table.tBodies[0];
+  const retry=screen.querySelector('.rating-retry');
+  const mmr=root.querySelectorAll('[data-mmr]');
+  const place=screen.querySelector('.rating-place'), games=screen.querySelector('.rating-games');
+  let request=0;
+  function showRating(player) {
+    if (!player) return;
+    for (const value of mmr) value.textContent=player.rating;
+    games.textContent=player.games;
+  }
+  function render({leaders,me}) {
+    showRating(me);
+    place.textContent=me?.place ?? '—';
+    body.replaceChildren();
+    for (const row of leaders) {
+      const entry=body.insertRow();
+      if (row.me) entry.className='my-rank';
+      entry.insertCell().textContent=row.place;
+      const player=entry.insertCell();
+      const identity=document.createElement('div');
+      identity.className='rating-player';
+      const look=row.me && window.playerProfile?window.playerProfile.appearance:profileLook(row);
+      const avatar=document.createElement('span');
+      avatar.className='rating-avatar';
+      avatar.dataset.profileColor=look.color;
+      const art=new Image();
+      art.src=pieceArt('w',look.avatar);
+      art.alt='';
+      art.loading='lazy';
+      avatar.append(art);
+      const name=document.createElement('span');
+      name.textContent=row.name;
+      identity.append(avatar,name);
+      player.append(identity);
+      entry.insertCell().textContent=row.rating;
+      entry.insertCell().textContent=row.games;
+    }
+    table.hidden=!leaders.length;
+  }
+  async function load() {
+    const id=++request;
+    const cached=window.playerProfile?.cachedLeaderboard;
+    if (cached && table.hidden) render(cached);
+    retry.hidden=true;
+    status.textContent=cached?'Обновляем таблицу…':'Загружаем лидеров…';
+    try {
+      const data=await window.playerProfile.leaderboard();
+      if (id!==request) return;
+      render(data);
+      status.textContent=data.me && data.me.games<3?'Рейтинговые партии · '+data.me.games+' из 3 для таблицы лидеров':
+        !data.leaders.length?'В таблице пока нет игроков.':'';
+    } catch (error) {
+      if (id!==request) return;
+      status.textContent=cached?'Нет связи. Показана сохранённая таблица.':
+        error.code==='cloud-unconfigured'?'В этой сборке не настроено подключение к Supabase.':
+        'Таблица недоступна. Проверь подключение и попробуй снова.';
+      retry.hidden=false;
+    }
+  }
+  addEventListener('online',()=>{if (!screen.hidden) void load()});
+  retry.onclick=load;
+  return {
+    get active(){return !screen.hidden},
+    select(section) {
+      ++request;
+      screen.hidden=section!=='leaders';
+      root.classList.toggle('viewing-leaders',!screen.hidden);
+      if (section==='profile') {
+        showRating(window.playerProfile?.cachedRating);
+        const id=request;
+        void window.playerProfile?.myRating().then(player=>{if (id===request) showRating(player)}).catch(()=>{});
+      } else if (section==='leaders') {
+        showRating(window.playerProfile?.cachedRating);
+        screen.scrollTop=0;
+        void load();
+      }
+    }
+  };
+}
+
+function bindProfileAppearance(root) {
+  const banner=root.querySelector('.profile-banner');
+  const trigger=banner.querySelector('.profile-avatar-button');
+  const dialog=root.querySelector('.profile-appearance');
+  const form=dialog.querySelector('form'), preview=dialog.querySelector('.appearance-preview');
+  const notice=dialog.querySelector('.appearance-status');
+  let draft;
+  function paint(element,look) {
+    element.dataset.profileColor=look.color;
+    element.querySelector('img').src=pieceArt('w',look.avatar);
+  }
+  function showSaved() {
+    const look=window.playerProfile?.appearance || profileLook();
+    paint(banner,look);
+    banner.closest('.archive').dataset.profileColor=look.color;
+  }
+  function showDraft() {
+    paint(preview,draft);
+    for (const option of dialog.querySelectorAll('[data-look-key]')) {
+      option.setAttribute('aria-pressed',String(draft[option.dataset.lookKey]===option.value));
+    }
+  }
+  function addOption(target,key,value,label) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.value=value;
+    button.dataset.lookKey=key;
+    if (key==='avatar') {
+      const image=new Image(), name=document.createElement('span');
+      image.src=pieceArt('w',value);
+      image.alt='';
+      name.textContent=label;
+      button.append(image,name);
+    } else {
+      button.dataset.profileColor=value;
+      button.setAttribute('aria-label',label);
+      button.title=label;
+    }
+    button.onclick=()=>{
+      draft[key]=value;
+      showDraft();
+    };
+    target.append(button);
+  }
+  const colors=dialog.querySelector('.appearance-colors');
+  for (const [value,label] of Object.entries(profileColors)) addOption(colors,'color',value,label);
+  const figures=dialog.querySelector('.appearance-figures');
+  for (const [value,{name,enabled}] of Object.entries(armyCatalog)) {
+    if (enabled!==false) addOption(figures,'avatar',value,name);
+  }
+  dialog.addEventListener('keydown',event=>{if (event.key==='Escape') event.stopPropagation()});
+  trigger.onclick=()=>{
+    draft={...(window.playerProfile?.appearance || profileLook())};
+    notice.textContent='';
+    showDraft();
+    dialog.showModal();
+  };
+  form.onsubmit=event=>{
+    if (event.submitter?.value!=='save') return;
+    event.preventDefault();
+    try {window.playerProfile.saveAppearance(draft);dialog.close()}
+    catch {notice.textContent='Не удалось сохранить оформление на устройстве.'}
+  };
+  addEventListener('profile-appearance',showSaved);
+  showSaved();
+}
+
+function setupDock(lobby,navigation) {
   const root=lobby.querySelector('.game-setup');
   const sidebar=lobby.querySelector('.sidebar');
   const audio=root.querySelector('.audio');
   const speaker=root.querySelector('.phone-sound');
-  const settings=sidebar.querySelector('[data-section=settings]');
-  const options=document.createElement('div');
-  options.className='phone-only phone-options';
-  options.id='phone-options';
-  options.hidden=true;
-  options.innerHTML='<button aria-pressed="true">Звук игры</button><button aria-pressed="true">Координаты доски</button>';
-  // Keep the five navigation buttons mounted at the same coordinates, even
-  // while the menu opens. Move only the extra controls into the sheet.
-  const extras=document.createElement('div');
-  extras.className='phone-only phone-menu';
-  const close=sidebar.querySelector('.close-nav'), brand=sidebar.querySelector('.brand');
-  const idea=sidebar.querySelector('.idea'), nav=sidebar.querySelector('.sections');
-  const stack=sidebar.querySelector('.nav-stack');
-  const preferences=document.createElement('dialog');
-  preferences.className='preferences';
-  preferences.setAttribute('aria-labelledby','prefs-title');
-  preferences.innerHTML='<header><h2 id="prefs-title">Настройки</h2><button aria-label="Закрыть">×</button></header>';
-  lobby.append(preferences);
-  preferences.onkeydown=event=>event.stopPropagation();
-  preferences.querySelector('button').onclick=()=>preferences.close();
-  preferences.addEventListener('click',event=>{
-    if (event.target!==preferences) return;
-    const r=preferences.getBoundingClientRect();
-    if(event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) preferences.close();
-  });
-  settings.addEventListener('click',()=>{
-    if (!motion.phone.matches) preferences.showModal();
-  });
-  preferences.addEventListener('close',()=>window.demoLog?.emit('prefs',0));
-  settings.addEventListener('click',()=>window.demoLog?.emit('prefs',+(!motion.phone.matches||!options.hidden)));
-  function placeMenu() {
-    if (motion.phone.matches) {
-      if (settings.hasAttribute('aria-current')) nav.querySelector('[data-section=play]').click();
-      preferences.close();
-      options.hidden=true;
-      settings.removeAttribute('aria-haspopup');
-      extras.append(close,brand,settings,options,idea);
-      sidebar.prepend(extras);
-    } else if (extras.isConnected) {
-      stack.before(close,brand);
-      nav.append(settings);
-      sidebar.append(idea);
-      extras.remove();
-    }
-    if (!motion.phone.matches) {
-      preferences.append(options);
-      options.hidden=false;
-      settings.setAttribute('aria-haspopup','dialog');
-    }
+  const feedbackSlot=root.querySelector('.profile-feedback');
+  const name=root.querySelector('.profile-name');
+  bindProfileAppearance(root);
+  function updateName() {
+    name.querySelector('span').textContent=window.demoLog?.nick || 'Игрок';
   }
-  motion.sheetSwipe(extras,()=>close.click());
-  placeMenu();
-  motion.phone.addEventListener('change',placeMenu);
-  const [sound,coords]=options.children;
+  updateName();
+  name.onclick=()=>document.getElementById('demo-access')?.click();
+  document.getElementById('demo-notice')?.addEventListener('close',updateName);
+  addEventListener('profile-status',updateName);
+  const apply=root.querySelector('.apply-profile');
+  addEventListener('profile-progress-restored',()=>{apply.hidden=false});
+  apply.onclick=()=>location.reload();
+  const marker=document.createElement('span');
+  marker.className='dock-marker';
+  marker.setAttribute('aria-hidden','true');
+  const nav=sidebar.querySelector('.sections');
+  const brand=sidebar.querySelector('.brand'),idea=sidebar.querySelector('.idea');
+  const stack=sidebar.querySelector('.nav-stack');
+  const secondary=document.createElement('div');
+  secondary.hidden=true;
+  sidebar.append(secondary);
+  const [play,armies,puzzles,learn,leaders,profile]=nav.querySelectorAll('button');
+  function arrange() {
+    learn.dataset.section=motion.wide.matches?'progress':'learn';
+    if (motion.wide.matches) {
+      marker.remove();
+      stack.before(brand);
+      sidebar.append(idea);
+      nav.append(play,armies,puzzles,learn,leaders,profile);
+    } else {
+      secondary.append(armies,puzzles,learn,brand);
+      feedbackSlot.append(idea);
+      nav.append(marker,leaders,play,profile);
+    }
+    navigation.syncCurrent();
+    navigation.align();
+  }
   function syncAudio() {
     const on=audio.getAttribute('aria-pressed');
-    for (const button of [speaker,sound]) button.setAttribute('aria-pressed',on);
+    speaker.setAttribute('aria-pressed',on);
   }
-  speaker.onclick=sound.onclick=()=>audio.click();
+  speaker.onclick=()=>audio.click();
   // Chrome can suppress the next synthetic click right after a fast board
   // drag. Handle a tap inside this fixed button once, keeping native clicks
   // for keyboard, assistive technology and mouse.
@@ -844,47 +1179,16 @@ function setupPhone(lobby) {
   },{passive:false});
   syncAudio();
   audio.addEventListener('click',syncAudio);
-  function coordinates(on) {
-    coords.setAttribute('aria-pressed',String(on));
-    root.classList.toggle('hide-coordinates',!on);
-  }
-  coords.onclick=()=>{
-    const on=coords.getAttribute('aria-pressed')!=='true';
-    window.demoLog?.emit('coords',+on);
-    coordinates(on);
-    try {localStorage.setItem('pomorok.phone.coordinates',String(on))} catch {}
-  };
-  try {coordinates(localStorage.getItem('pomorok.phone.coordinates')!=='false')} catch {}
-  function expand(value) {
-    options.hidden=motion.phone.matches && !value;
-    if (motion.phone.matches) {
-      settings.setAttribute('aria-expanded',String(value));
-      settings.setAttribute('aria-controls',options.id);
-    } else {
-      settings.removeAttribute('aria-expanded');
-      settings.removeAttribute('aria-controls');
-    }
-  }
-  sidebar.addEventListener('click',event=>{
-    if (!motion.phone.matches || options.contains(event.target)) return;
-    if (!settings.contains(event.target)) return expand(false);
-    event.stopPropagation();
-    expand(options.hidden);
-    if (!options.hidden) options.scrollIntoView({block:'nearest'});
-  },true);
-  motion.phone.addEventListener('change',()=>expand(false));
-  expand(false);
+  try {root.classList.toggle('hide-coordinates',localStorage.getItem('pomorok.phone.coordinates')==='false')} catch {}
+  motion.wide.addEventListener('change',arrange);
+  arrange();
 
   const labels=['Совет','Отменить','Вернуть','Заново','В меню'];
   root.querySelectorAll('.duel-tools button span').forEach((label,i)=>{
     const full=label.textContent;
     const button=label.closest('button');
-    function name() {
-      label.textContent=motion.phone.matches?labels[i]:full;
-      button.setAttribute('aria-label',full);
-    }
-    name();
-    motion.phone.addEventListener('change',name);
+    label.textContent=labels[i];
+    button.setAttribute('aria-label',full);
   });
 
   // A modal blocks touch and keyboard input even over a promotion dialog.

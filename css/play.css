@@ -158,7 +158,7 @@
   .collection .army-tools {padding-top:.23em}
   .collection .army-tabs {height:28px;margin:0}
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .army-preview {left:auto}
   .game-setup {--reserve:calc(78px + env(safe-area-inset-top) + env(safe-area-inset-bottom))}
   .game-setup:not(.editing,.learning) {
@@ -265,8 +265,9 @@
 .rotate-phone h2 {position:static;font-size:clamp(20px,5svh,30px);line-height:1.2;margin:12px 0 6px; letter-spacing:-.03em}
 .rotate-phone p {color:#c4ddff}
 
-@media (max-width:940px) and (orientation:portrait) {
+@media (width < 941px) {
   .lobby {
+    --space-width:100vw;
     --safe:env(safe-area-inset-top,0px);
     --foot:env(safe-area-inset-bottom,0px);
     --head:calc(var(--safe) + 60px);
@@ -304,76 +305,139 @@
     fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2;width:23px
   }
   .phone-sound[aria-pressed=true] path:last-child,.phone-sound[aria-pressed=false] path:nth-child(2),
-  .lobby .game-setup:is(.learning,.editing,.viewing-history,.puzzling) .phone-sound,
+  .lobby .game-setup:is(.learning,.editing,.viewing-history,.viewing-leaders,.puzzling) .phone-sound,
   .lobby.in-game .open-nav,.lobby.show-nav .phone-sound {display:none}
   .lobby button:active:not(:disabled) {scale:.97}
   .lobby button:focus-visible {outline:3px solid #3374cf;outline-offset:-3px}
 
   /* Only the page above the dock changes. The menu has its own layer. */
   .lobby .sidebar {
+    --pad:calc((100vw - var(--page)) / 2);
     position:fixed;inset:auto 0 0;width:100%;height:var(--dock);z-index:6;
     overflow:visible;isolation:isolate;
-    border:0;translate:none;transition:none;background:#fff;
-    padding:0 var(--pad) var(--foot);box-shadow:0 -1px 0 #c3d7ee,0 -4px 18px #183f6c1c;
+    border:0;translate:none;transition:none;background:linear-gradient(#fff,#f5faff);
+    padding:0 var(--pad) var(--foot);box-shadow:0 -5px 20px #183f6c1a;
   }
-  .lobby .game-setup:is(.editing,.learning,.viewing-history,.puzzling) {
+  .lobby .game-setup:is(.editing,.learning,.viewing-history,.viewing-leaders,.puzzling) {
     bottom:var(--dock);--reserve:calc(var(--head) + var(--dock) + 24px);
     padding-bottom:0;
   }
   .lobby .game-setup .offstage {display:none}
   .lobby:not(.show-nav) .sidebar {translate:none}
-  .lobby .sidebar :is(.section-label span,.selection),.sidebar .sections button::before,
+  .lobby .sidebar .sections :is(.section-label span,.selection),.sidebar .sections button::before,
+  .lobby .sidebar .sections button::after,.phone-menu .section-label span,
   .lobby.in-game .sidebar {display:none}
-  .lobby .sidebar .nav-stack {flex:none}
+  .lobby .sidebar .nav-stack {
+    flex:none;z-index:1;margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad);
+    background:inherit;
+  }
   .lobby .sidebar .nav-stack::before {display:none}
-  .lobby .sidebar .sections {flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+  .lobby .sidebar .sections {
+    flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;
+    width:min(100%,460px);margin:auto;
+  }
   .lobby .sidebar .sections button:active {scale:1}
-  .lobby .sidebar .sections button:active svg {scale:.91}
   .sidebar .sections button:nth-child(n) {
     height:calc(var(--dock) - var(--foot));width:100%;margin:0;
-    padding:0;gap:4px;flex-direction:column;justify-content:center;line-height:1.25;
-    font-size:clamp(11.5px,3.35vw,15px);letter-spacing:-.025em;color:#29496e;
-    border-radius:0;animation:none;
+    padding:0 0 5px;flex-direction:column;justify-content:center;gap:1px;
+    font-size:clamp(12px,3.3vw,14px);font-weight:750;line-height:1.15;letter-spacing:-.02em;
+    border-radius:18px;animation:none;
   }
-  .sidebar .sections button[aria-current] {color:var(--tone);font-weight:800}
-  .sidebar .sections button[aria-current]::after {
-    inset:0 20% auto;height:3px;border-radius:0 0 5px 5px;
-    opacity:1;transform:none;background:var(--tone);
+  .sidebar .sections button[aria-current] .section-label {color:white}
+  .sidebar .sections button svg {width:clamp(26px,3.8dvh,31px);height:auto;filter:none}
+  .sidebar .sections button[aria-current] svg {translate:0 -1px;scale:1.06}
+  .sidebar .sections button:active svg {scale:.94}
+  .dock-marker {
+    position:absolute;inset:3px auto 5px 0;width:calc(100% / 3);
+    z-index:-1;pointer-events:none;translate:0 0;
   }
-  .sidebar .sections button svg {width:clamp(28px,7.8vw,33px);height:auto;filter:none}
-  .lobby.show-nav .game-setup::after {
+  .sections:has([data-section=play][aria-current]) .dock-marker {translate:100% 0}
+  .sections:has([data-section=profile][aria-current]) .dock-marker {translate:200% 0}
+  .dock-marker::before {
+    content:"";position:absolute;inset:0;margin-inline:auto;width:min(94%,108px);
+    border-radius:19px;background:linear-gradient(145deg,#2f628f,#122e51 78%);
+    box-shadow:inset 0 1px 1px #ffffff45,0 2px 0 #0a233e,0 6px 12px -5px #122e5466;
+  }
+  .dock-marker::after {
+    content:"";position:absolute;inset:auto 0 4px;margin:auto;
+    width:18px;height:3px;border-radius:3px;background:#76f1c3;
+  }
+  @scope (:root[data-motion="full"]) {
+    .dock-marker {transition:translate .32s cubic-bezier(.22,.85,.23,1)}
+    .sidebar .sections .section-label {transition:color .08s}
+    .sidebar .sections [aria-current] .section-label {transition-delay:.05s}
+    .sidebar .sections button svg {transition:translate .24s var(--ease),scale .2s var(--ease)}
+    .sidebar .sections button:active svg {transition-duration:.08s}
+    .sections [data-section=leaders][aria-current] use {transform-origin:center;animation:play-hop .38s var(--ease)}
+    .sections [data-section=learn][aria-current] .sheet {animation:turn-leaf .45s ease-in-out}
+    .sections [data-section=play][aria-current] g {transform-origin:center;animation:play-hop .38s var(--ease)}
+    .sections [aria-current] .profile-crown {transform-origin:14px 8px;animation:crown-tip .46s ease-in-out}
+    @keyframes turn-leaf {
+      0%,100% {opacity:0}
+      10%,90% {opacity:1}
+      0% {transform:scaleX(1)}
+      50% {transform:scale(.04,1.14)}
+      100% {transform:scaleX(-1)}
+    }
+    @keyframes play-hop {
+      from {transform:translateX(-4px) scale(.86,1.08)}
+      48% {transform:translateX(3px) rotate(-8deg)}
+    }
+    @keyframes crown-tip {
+      42% {transform:translateY(-3px) rotate(14deg)}
+      76% {transform:rotate(-5deg)}
+    }
+  }
+  .lobby .game-setup::after {
     content:"";position:fixed;inset:0;z-index:5;background:#0e274c66;
-    pointer-events:auto;animation:phone-fade .16s both;
+    pointer-events:none;opacity:0;transition:opacity .16s;
   }
-  .lobby.show-nav .phone-menu {
-    position:absolute;inset:auto 0 100%;display:flex;flex-direction:column;
+  .lobby.show-nav .game-setup::after {opacity:1;pointer-events:auto}
+  .lobby .phone-menu {
+    position:absolute;inset:auto 0 100%;flex-direction:column;
     max-height:calc(100dvh - var(--dock) - var(--safe));overflow:auto;overscroll-behavior:contain;
-    padding:20px var(--pad);border-radius:24px 24px 0 0;
+    padding:20px var(--pad) 12px;border-radius:24px 24px 0 0;gap:6px;
     background:white;border-bottom:1px solid var(--track);
-    animation:phone-sheet .26s var(--ease);
+    transform:translateY(100%);pointer-events:none;
   }
-  .show-nav .sidebar .nav-stack {background:white;z-index:1;box-shadow:0 0 0 var(--pad) white;clip-path:inset(0 -100% -100%)}
-  .show-nav .sidebar .brand {margin:0 0 18px;font-size:19px;animation:none;height:44px}
-  .show-nav .sidebar .close-nav {top:20px;background:var(--ice)}
-  .phone-menu [data-section=settings] {
-    flex:none;gap:8px;height:50px;font-size:16px;
+  .lobby.show-nav .phone-menu {display:flex;transform:none;pointer-events:auto}
+  @scope (:root[data-motion="full"]) {
+    .lobby .phone-menu {transition:transform .17s ease-in, display .17s allow-discrete}
+    .lobby.show-nav .phone-menu {transition:transform .28s var(--ease)}
+    @starting-style { .lobby.show-nav .phone-menu {transform:translateY(100%)} }
+  }
+  .phone-menu .brand {align-self:center;margin:0;font-size:16px;animation:none;min-height:44px}
+  .lobby .phone-menu .close-nav {top:20px;background:var(--ice)}
+  .phone-menu .profile-name {
+    flex:none;margin:0 54px 8px 0;gap:10px;height:44px;font-size:20px;justify-content:start;
+  }
+  .profile-name strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .phone-menu .profile-name svg:first-child {width:40px}
+  .phone-menu .profile-name svg:last-child {width:18px;stroke:#316ab2;fill:none;stroke-width:2}
+  .profile-name:disabled svg:last-child {display:none}
+  .phone-menu [data-section] {
+    position:relative;flex:none;gap:10px;height:50px;font-size:16px;font-weight:750;
     justify-content:start;padding-inline:12px;background:var(--ice);border-radius:12px;
   }
-  .phone-menu [data-section=settings] svg {width:25px;fill:var(--paint);stroke:#1a3351;stroke-width:1.65}
-  .phone-menu [data-section=settings] .shine {fill:none;stroke:white}
+  .phone-menu :is(.profile-name,[data-section]) svg {
+    width:27px;flex:none;fill:var(--paint);stroke:#1a3351;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
+  }
+  .phone-menu .shine {fill:none;stroke:white}
+  .phone-menu .shade {fill:#142958;opacity:.18;stroke:none}
+  .phone-menu [data-section=puzzles]::before {top:50%;right:12px;translate:0 -50%}
   .phone-menu [data-section=settings]::after {
     content:"";margin-left:auto;width:9px;height:9px;border:solid currentColor;
     border-width:0 2px 2px 0;rotate:45deg;transition:rotate .2s
   }
   .phone-menu [aria-expanded=true]::after {rotate:225deg}
-  .show-nav .sidebar .idea {position:static;width:100%;height:44px;margin-top:10px;gap:8px;font-size:14px;animation:none}
-  .show-nav .sidebar .idea::after {content:attr(aria-label)}
-  .show-nav .phone-options {display:grid;gap:4px}
+  .phone-menu .idea {position:static;width:100%;min-height:44px;gap:8px;font-size:14px;animation:none}
+  .phone-menu .idea::after {content:attr(aria-label)}
+  .phone-menu .phone-options {display:grid;gap:4px}
   .phone-options button {min-height:46px;justify-content:space-between;font-weight:700;font-size:15px}
   .phone-options button::after {content:"Выкл";color:#923945}
   .phone-options button[aria-pressed=true]::after {content:"Вкл";color:#087554}
 
-  .lobby:not(.in-game) .game-setup:not(.editing,.learning,.viewing-history,.puzzling) :is(.open-nav,.phone-sound) {
+  .lobby:not(.in-game) .game-setup:not(.editing,.learning,.viewing-history,.viewing-leaders,.puzzling) :is(.open-nav,.phone-sound) {
     color:white;background:#ffffff12;box-shadow:none
   }
   .game-setup .match {
@@ -382,7 +446,7 @@
     padding:var(--horizon) 0 0;position:static;
     font-size:var(--control);animation:phone-fade .2s;
   }
-  .game-setup:is(.editing,.learning,.viewing-history,.puzzling) .match,
+  .game-setup:is(.editing,.learning,.viewing-history,.viewing-leaders,.puzzling) .match,
   .game-setup:not(.editing) .collection,.lobby.in-game .game-setup .match {display:none}
   .match h2 {
     color:white;top:calc(var(--safe) + 8px);line-height:44px;
@@ -434,12 +498,12 @@
     .match .launch {margin-bottom:11px}
   }
 
-  @keyframes phone-fade {from {opacity:.36}}
-  @keyframes phone-deal {from {opacity:.4;transform:translateY(9px) scale(.97)}}
   @keyframes phone-sheet {from {transform:translateY(100%)}}
 }
+@keyframes phone-fade {from {opacity:.36}}
+@keyframes phone-deal {from {opacity:.4;transform:translateY(9px) scale(.97)}}
 
-@media (max-width:940px) and (orientation:portrait) {
+@media (width < 941px) {
   .lobby .match .bot-army h3,.lobby .match .match-block h3 {display:block}
   .match .configure:active {scale:1}
   .match .bot-army {animation:phone-deal .24s var(--ease)}
@@ -448,102 +512,6 @@
   .match .level-readout::after {content:attr(data-level);font-size:.85em;font-variant-numeric:tabular-nums}
   @media (max-height:735px) {
     .lobby .match .bot-army h3 {display:none}
-  }
-
-  /* Only the two home ranks can be edited in a budgeted army. */
-  .lobby .game-setup.editing {
-    --board:min(96vw,540px);--deck-gap:clamp(6px,1.1dvh,12px);
-    --card-h:clamp(74px,(100dvh - var(--reserve) - var(--board)/4 - 211px)/3,155px);
-    grid-template-rows:auto minmax(0,1fr);padding-bottom:10px;
-    background:linear-gradient(var(--navy) var(--head),var(--ice) var(--head));
-  }
-  .lobby .game-setup.editing .army-preview {aspect-ratio:8/5;overflow:hidden;margin-top:10px}
-  /* Crop the upper three ranks and keep the original square colours. */
-  .game-setup.editing .board-tiles {top:-60%}
-  .game-setup.editing .formation {inset:60% 0 0}
-  .lobby .editing .army-preview {animation:phone-deal .26s var(--ease)}
-  .lobby .editing .collection {
-    display:grid;width:var(--page);grid-template-rows:auto auto minmax(0,1fr) auto;
-    height:100%;align-content:start;padding:0;gap:var(--deck-gap);
-    --pop:cubic-bezier(.22,1.25,.32,1);
-  }
-  .editing .army-tabs {
-    left:calc(var(--pad) + 54px);width:calc(var(--page) - 54px);top:calc((var(--head) - 44px + var(--safe))/2);
-    translate:none;height:44px;font-size:clamp(15px,4.3vw,20px);margin:0;
-    border-radius:14px;background:#254a71;box-shadow:none;
-  }
-  .editing .army-tabs::before {background:white;box-shadow:none;border-radius:11px}
-  .editing .army-tabs button:nth-child(n) {background:none;color:#e2efff}
-  .editing .army-tabs button[aria-pressed=true] {color:var(--navy)}
-  .editing .deck {grid-area:3/1;min-height:0}
-  .editing .shelf {gap:var(--deck-gap);grid-auto-rows:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr))}
-  .editing .piece-card {--caption:clamp(19px,3.4dvh,32px);border-radius:14px}
-  .editing .piece-card .card-face {
-    color:var(--navy);background:white;box-shadow:0 2px 5px #183f6815;transform:none;
-  }
-  .editing .piece-card .card-face::before {background:#d1f8e6;animation:none}
-  .editing .piece-card:is(.picked,.equipped) .card-face {box-shadow:inset 0 0 0 2px #129b74}
-  .editing .piece-card .card-ground {background:none;box-shadow:none}
-  .editing .card-ground::before,.editing .card-ground::after {display:none}
-  .editing .piece-card .piece-art {height:82%;max-height:110px;width:75%;bottom:0}
-  .editing .piece-card .piece-art img {filter:none}
-  .editing .move-glyph {color:#5a7eab;top:8px;right:8px;width:15px}
-  .editing .price {left:8px;top:6px;font-size:clamp(12px,3.4vw,16px)}
-  .lobby .editing .piece-card .card-face strong {
-    text-transform:none;font-weight:800;text-shadow:none;letter-spacing:-.03em;text-align:center;
-    font-size:min(3.6cqw,15px);line-height:1.08
-  }
-  .lobby .editing .piece-card:is([data-piece=chikipibarunya],[data-piece=chicken]) .card-face strong {font-size:min(3.47cqw,15px)}
-  .editing .shelf:not([inert]) .card-face {animation:phone-deal .29s var(--ease) var(--lag) backwards}
-  .editing .collection .army-tools {grid-area:4/1;gap:7px;margin:2px 0 0}
-  .editing .budget-track {height:8px}
-  .lobby .game-setup.editing .collection {
-    grid-template-rows:auto minmax(0,1fr) auto;
-    width:min(var(--page),max(332.2px,49vw));justify-self:center;
-    padding-top:var(--deck-gap);
-  }
-  .lobby .game-setup.editing .slot-heading {
-    grid-area:1/1;margin:0;box-shadow:none;height:clamp(30px,4.6dvh,42px);
-  }
-  .game-setup.editing .slot-heading h2 {font-size:clamp(16px,4.75vw,23px)}
-  .game-setup.editing .deck {
-    grid-area:2/1;container-type:size;
-    width:100%;
-  }
-  .game-setup.editing .collection .army-tools {grid-area:3/1}
-  .editing .collection .slot-picker.shelf {
-    --row-height:min(45cqw,(100cqh - var(--deck-gap)*2 - clamp(46px,16cqh,68px))/2);
-    grid-template-rows:var(--row-height) minmax(0,1fr);
-    column-gap:2.8cqw;
-  }
-  .editing .collection .slot-picker.shelf.two-rows {
-    grid-template-rows:repeat(2,var(--row-height)) minmax(0,1fr)
-  }
-  .editing .slot-picker .slot-info {
-    font-size:clamp(12px,min(3.8cqw,10cqh),17px);
-    line-height:1.26;padding:.28em .18em;gap:.22em;
-    max-height:100%;overflow:auto;
-  }
-  .editing .slot-picker.two-rows .slot-info {min-height:0;line-height:1.18;padding:0}
-  .editing .slot-picker .slot-info small {margin-top:.18em}
-  .editing .slot-picker .piece-card {--caption:min(10cqw,var(--row-height)*.24,36px)}
-  .editing .slot-picker .piece-card .piece-art {height:76%;width:90%;max-height:140px}
-  .editing .slot-picker .piece-card.unavailable .card-face {opacity:.52}
-  .editing .soldier .slot-plus {width:28%;top:0;right:0}
-  .editing .soldier.vacant .slot-plus {width:55%;top:22.5%;right:22.5%}
-  @container (max-height:245px) {
-    .editing .slot-picker .slot-info {font-size:12px;line-height:1.18}
-    .editing .slot-picker .slot-info small {font-size:11px}
-    .editing .slot-picker .piece-card .piece-art {height:72%}
-  }
-  @media(max-height:700px),(min-aspect-ratio:58/100) {
-    .lobby .game-setup.editing .army-preview {margin-top:5px}
-    .lobby .game-setup.editing {--deck-gap:5px;padding-bottom:6px}
-    .editing .slot-picker .slot-info {padding:0}
-  }
-  @media(max-height:650px) {
-    .editing .collection .army-tabs button {font-size:12px}
-    .editing .budget-label {gap:3px;font-size:12px}
   }
 
   /* The running game gets the entire width and a separate toolbar. */
@@ -576,9 +544,9 @@
   .in-game .taken {height:18px;overflow:hidden}
   .in-game .taken img {width:20px}
   .in-game.local-game .seat .identity {display:flex;gap:7px}
-  .in-game.local-game .opponent time {background:#375779;color:white}
-  .in-game.local-game .opponent.on-move time {background:#75f1bb;color:#0d4234}
-  .in-game.local-game .opponent.on-move time.low {background:#ba3542;color:white}
+  .in-game:is(.local-game,.wifi-game) .opponent time {background:#375779;color:white}
+  .in-game:is(.local-game,.wifi-game) .opponent.on-move time {background:#75f1bb;color:#0d4234}
+  .in-game:is(.local-game,.wifi-game) .opponent.on-move time.low {background:#ba3542;color:white}
   .in-game.local-game .opponent strong::before {box-shadow:0 0 0 1px white}
   .in-game .moves {
     background:#ffffffc9;padding:8px 10px 4px;gap:4px;overflow:hidden;border-radius:15px;
@@ -620,7 +588,7 @@
   .hide-coordinates .squares button::before,.hide-coordinates .squares button::after {display:none}
   @media(max-height:660px) {
     .in-game .player {min-height:40px;padding:4px}
-    .in-game .duel-tools {padding-inline:5px}
+    .in-game .duel-tools {padding-inline:max(5px,(100vw - 540px) / 2)}
     .in-game .moves {padding:2px}
     .in-game .scoresheet b {min-height:30px}
     .in-game .columns {padding-bottom:2px}
@@ -629,17 +597,16 @@
   }
 }
 
-@media (max-width:940px) and (orientation:portrait) {
+@media (width < 941px) {
   /* Keep the title and the section switcher independent of long lists. */
   .lobby .game-setup:is(.browsing,.viewing-history:not(.replaying),.puzzling) {
     overflow:hidden;
     background:linear-gradient(var(--navy) var(--head),var(--ice) var(--head));
   }
-  .lobby .game-setup:is(.browsing,.viewing-history:not(.replaying),.puzzling) .open-nav,
   .learning .guide-library {padding:0 var(--pad);overflow:hidden}
   .library-inner {gap:12px}
   .library-head {gap:12px}
-  .lobby :is(.library-head h2,.archive header,.puzzle-preview h2) {
+  .lobby :is(.library-head h2,.puzzle-preview h2) {
     display:flex;align-items:center;justify-content:center;gap:6px;
     padding-top:var(--safe);margin:0;height:var(--head);color:white;
     font-size:clamp(20px,5.4vw,26px);letter-spacing:-.035em;font-weight:800;
@@ -713,23 +680,6 @@
   .puzzle-preview h2 {position:absolute;top:0;left:0;width:100%}
   .puzzle-preview p {font-size:1.1em}
   .puzzle-art {width:min(90%,40dvh)}
-  .viewing-history .archive {
-    padding:0 var(--pad);inset:0;overflow:hidden;
-    font-size:var(--control);gap:12px
-  }
-  .archive header {flex:none}
-  .lobby .archive h2 {font-size:1em;letter-spacing:inherit}
-  .lobby .archive-count:not(:empty) {position:absolute;right:var(--pad);background:#284e79;color:white;font-size:.65em}
-  .archive-notice:empty {display:none}
-  .archive-empty {padding-bottom:0}
-  .archive-list {overflow:auto;overscroll-behavior:contain;gap:10px;padding:3px 2px 20px}
-  .archive-list:empty {display:none}
-  .archive .archive-game {
-    background:white;box-shadow:0 2px 5px #163f6a0d;
-    font-size:.94em;border-radius:15px;grid-template-columns:2.3em 1fr 1fr;
-  }
-  .archive-game small {font-size:.88em}
-  .archive-unfinished .resume-game {min-height:44px}
   .game-setup.viewing-history.replaying {
     --board:min(96vw,560px,100dvh - var(--reserve) - 254px - var(--resume-space,0px));
     grid-template-rows:max-content minmax(0,1fr);
@@ -748,14 +698,12 @@
   }
 
   /* Selectors change once. Let the compositor carry the dividing line. */
-  .lobby .match .choices::before,.match .modes::after,
-  .editing .army-tabs::before {
+  .lobby .match .choices::before,.match .modes::after {
     transition:transform .32s cubic-bezier(.21,.91,.28,1.1);
   }
   .editing .shelf[inert] {display:none}
   .lobby .game-setup .match .configure:active .lineup {scale:.95}
   .game-setup .match .lineup {transition:scale .22s var(--spring)}
-  .lobby .archive-game {content-visibility:auto;contain-intrinsic-size:auto 95px}
   .learning .guide-roster [data-guide] {content-visibility:auto}
   .lobby .army-preview .chessman {contain:layout style}
   .lobby .game-setup .match .level-readout {flex-wrap:wrap;column-gap:5px;row-gap:0}
@@ -768,24 +716,12 @@
   .lobby .game-setup .match .configure .lineup {pointer-events:none}
 }
 
-@media (max-width:940px) and (orientation:portrait) {
+@media (width < 941px) {
   html.locked,html.locked body {overflow:hidden;overscroll-behavior:none}
   .lobby {position:fixed;inset:0;height:100dvh}
   /* A transitioning translate makes the panel the offset parent of the banner. */
   .lobby .game-setup .match,.lobby .game-setup[inert] .match {translate:none;transform:none;transition:none}
-  .lobby .sidebar .sections button {isolation:isolate;gap:3px}
-  .lobby .sidebar .sections button[aria-current] {color:#124fae;font-weight:850}
-  .lobby .sidebar .sections button[aria-current]::after {
-    content:"";position:absolute;z-index:-1;inset:5px 2px;height:auto;width:auto;
-    background:#dfedff;border-radius:16px;box-shadow:inset 0 0 0 1px #caddfc;
-  }
-  .lobby .sidebar .sections button[aria-current] svg {scale:1.08}
-  .lobby .game-setup.editing {
-    --board:min(100vw,calc((100dvh - var(--reserve) - 244px) * 1.6),680px);
-    overflow:clip;
-  }
   .lobby .game-setup:not(.editing,.learning,.puzzling,.viewing-history) {overscroll-behavior:none}
-  .lobby .game-setup.editing .army-preview {width:var(--board);border-radius:0}
   /* Two equal margins around the square, measured against the visible viewport. */
   .lobby.in-game .game-setup:not(.editing),
   .lobby .game-setup:is(.learning:not(.browsing),.viewing-history.replaying) {
@@ -870,9 +806,6 @@
     .in-game .in-past .past-position {margin-top:2px}
     .in-game .in-past .past-position button {min-height:38px}
   }
-  @media(max-height:710px) {
-    .editing .piece-card .price {top:2px;left:4px;font-size:10px}
-    .editing .piece-card .move-glyph {display:none}
-  }
+
 }
 

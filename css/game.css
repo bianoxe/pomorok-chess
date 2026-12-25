@@ -157,6 +157,11 @@
 .squares .legal,.squares .take {cursor:pointer}
 .squares .legal {background-image:radial-gradient(circle,#1b507e94 0 14%,transparent 16%)}
 .squares .take {background-image:radial-gradient(circle,transparent 58%,#15658bab 59% 65%,transparent 66%)}
+.squares .rival-selected {
+  background-color:#ffca998c;box-shadow:inset 0 0 0 max(2px,.5cqw) #9e4026;
+}
+.squares .rival-legal {background-image:radial-gradient(circle,#9e4026 0 13%,#ffe1b9 14% 16%,transparent 17%)}
+.squares .rival-take {background-image:radial-gradient(circle,transparent 58%,#9e4026 59% 65%,#ffe1b9 66% 68%,transparent 69%)}
 .squares .checked {background-color:#ff817c}
 .squares .aim {box-shadow:inset 0 0 0 .43cqw #ffffffb5}
 .squares :is(.legal,.take).aim {background-color:#65e8bcc9}
@@ -173,8 +178,10 @@
   background:radial-gradient(ellipse,#2f507867,transparent 69%);
   transition:opacity .15s,scale .15s;
 }
-.chessman img {position:absolute;inset:3%;width:94%;height:94%;transition:translate .16s var(--ease),scale .17s var(--ease)}
-.dropping img {transform-origin:50% 92%}
+.chessman > :is(img,.saw-body) {position:absolute;inset:3%;width:94%;height:94%;transition:translate .16s var(--ease),scale .17s var(--ease)}
+.saw-body img {position:absolute;inset:0;width:100%;height:100%}
+.saw-body img:first-child {transform-origin:50% 43.3333%}
+.dropping > :is(img,.saw-body) {transform-origin:50% 92%}
 .dropping::before {animation:footprint .20s ease-out var(--contact) backwards}
 .dropping::after {
   content:"";position:absolute;inset:79% 6% -4%;border-radius:50%;opacity:0;
@@ -190,8 +197,9 @@
   16% {opacity:.85}
   to {scale:1.3;opacity:0}
 }
-.chessman.chosen img {translate:0 -7%;scale:1.04}
-.chessman.held img {translate:0 0;scale:1.1;transition:scale .14s var(--ease)}
+.chessman.chosen > :is(img,.saw-body) {translate:0 -7%;scale:1.04}
+.chessman.chosen .saw-body {translate:none}
+.chessman.held > :is(img,.saw-body) {translate:0 0;scale:1.1;transition:scale .14s var(--ease)}
 .chessman.held::before {opacity:.55;scale:.76}
 .chessman.waiting {opacity:.12;transition:opacity .13s}
 .arena:has(.held) .squares,.arena:has(.held) .squares button {cursor:grabbing}
@@ -422,7 +430,7 @@
   .loss-actions .rematch {min-height:40px}
   .loss-actions button {min-height:38px}
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .pieces:has(.dropping) {clip-path:inset(0 -5% -5%)}
   .loss-panel {
     position:relative;inset:auto;grid-area:2/1;align-self:stretch;
@@ -440,7 +448,7 @@
 @keyframes draw-line {from{stroke-dashoffset:1}}
 @keyframes arrow-tip {from{opacity:0;scale:.5}}
 .squares .recommended {background-color:#6ceebaad;box-shadow:inset 0 0 0 .42cqw #13765f}
-.squares .legal,.squares .take {background-position:center;background-repeat:no-repeat;animation:spots .21s var(--ease)}
+.squares :is(.legal,.take,.rival-legal,.rival-take) {background-position:center;background-repeat:no-repeat;animation:spots .21s var(--ease)}
 .squares .legal[data-wall=build] {
   background-image:url('../assets/chess/white-brick.webp');
   background-size:49%;animation-name:brick-spots;
@@ -491,7 +499,7 @@
     }
   }
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .in-game .game-setup:not(.editing) {grid-template-rows:max-content minmax(13.5em,1fr);overflow:clip}
   .scores {
     position:static;grid-area:2/1;width:min(92vw,560px);margin-top:.7em;
@@ -538,13 +546,12 @@
 
 /* Keep the rank fixed to the square while the bird bows and lands. */
 .squares .bird-square::before {top:auto;bottom:5%}
-.chessman[data-level]::after,.soldier .rookie {
+.chessman[data-level]::after {
   content:"";position:absolute;top:3%;left:2%;width:25%;height:35%;
   background:center top / contain no-repeat var(--rank);
   filter:drop-shadow(0 1px 0 #ffffff90);
 }
-.soldier .rookie {pointer-events:none;z-index:1}
-.chessman[data-level="1"],.soldier .rookie {--rank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 45'%3E%3Cpath fill='%236edbf9' d='M2 10L16 2L30 10V19L16 12L2 19Z' stroke='%23122644' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.chessman[data-level="1"] {--rank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 45'%3E%3Cpath fill='%236edbf9' d='M2 10L16 2L30 10V19L16 12L2 19Z' stroke='%23122644' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .chessman[data-level="2"] {--rank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 45'%3E%3Cpath fill='%2366f1aa' d='M2 10L16 2L30 10V19L16 12L2 19ZM2 22L16 14L30 22V31L16 24L2 31Z' stroke='%23122644' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .chessman[data-level="3"] {--rank:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 45'%3E%3Cpath fill='%23ffcf50' d='M2 10L16 2L30 10V19L16 12L2 19ZM2 22L16 14L30 22V31L16 24L2 31ZM2 34L16 26L30 34V43L16 36L2 43Z' stroke='%23122644' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .chessman.resting::before {
@@ -615,21 +622,42 @@
   clip-path:polygon(50% 0,61% 36%,96% 50%,61% 62%,50% 100%,39% 62%,4% 50%,39% 36%);
 }
 
+.joker-aura {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.joker-aura rect {fill:#8842ff16;stroke:#7631d289;stroke-width:4}
+.joker-aura path {fill:none;stroke-linecap:round}
+.joker-aura path:first-child {stroke:#50209932;stroke-width:17;transform:translateY(3px)}
+.joker-aura path:nth-child(2) {stroke:#9139ef85;stroke-width:12}
+.joker-aura path:nth-child(3) {stroke:#edceffb3;stroke-width:4;transform:translateY(-2px)}
+.joker-aura path:last-child {stroke:#fff9;stroke-width:5;stroke-dasharray:9 91;stroke-dashoffset:-45}
+@scope (:root[data-motion="full"]) {
+  .joker-aura path:last-child {animation:joker-beam 1.65s linear infinite}
+}
+@keyframes joker-beam {from {stroke-dashoffset:0} to {stroke-dashoffset:-100}}
 .landing.joker-field {
   opacity:1;border-radius:1.2cqw;
   background:#9451ff1f;box-shadow:inset 0 0 0 .35cqw #8754dfaa,inset 0 0 2.2cqw #9959f734;
 }
-.landing.copy-gem {opacity:1;box-shadow:none;z-index:3}
-.copy-gem::before {
-  content:"";position:absolute;right:5%;top:6%;width:15%;height:15%;
-  background:#ab60ff;box-shadow:0 0 0 .23cqw #fff,0 0 0 .44cqw #582a98;
-  transform:rotate(45deg);border-radius:20%;
+.chessman .copy-gem {
+  position:absolute;top:7%;right:7%;width:17%;aspect-ratio:1;z-index:3;
+  transform:rotate(45deg);border-radius:17%;pointer-events:none;
+  background:conic-gradient(from 45deg,#7735dc 25%,#512499 0 50%,#a35aff 0 75%,#e3b6ff 0);
+  box-shadow:0 0 0 .28cqw #fff6ff,0 0 0 .5cqw #552374,0 .18cqw .55cqw #37225399;
 }
+.copy-gem::before {
+  content:"";position:absolute;inset:28%;background:#f9eaff;border-radius:20%;
+}
+.chessman.resting .copy-gem {top:auto;bottom:8%}
+.chessman.departing .copy-gem {display:none}
 .landing.viking-ring {
   height:4.8%;margin-top:8%;box-shadow:inset 0 0 0 .5cqw #fff3b1,0 0 .6cqw #ffb726;
 }
-.squares .leap:not(.take) {background-image:radial-gradient(circle,#ffda65 0 12%,#975019 13% 16%,transparent 17%)}
-.squares .leap.take {box-shadow:inset 0 0 0 .38cqw #fabb3d}
+.landing.sun-seal {
+  z-index:4;pointer-events:none;
+  box-shadow:inset 0 0 0 .5cqw #fff8bd,inset 0 0 1.8cqw #ff9b16,0 0 .9cqw #ffad15;
+}
+.squares .take[data-meal=sun] {
+  background-image:radial-gradient(circle,#ffcf4722 54%,#8e4817 55% 58%,#ffdf69 59% 64%,#a15111 65% 67%,transparent 68%);
+}
 
 .landing.footprint {box-shadow:none;pointer-events:none;z-index:1}
 .footprint::before,.footprint::after {
@@ -660,12 +688,13 @@
 .squares .legal[data-launch] {
   background-image:radial-gradient(circle,#ffcc51 0 12%,#8f411b 13% 16%,transparent 17%);
 }
-.landing.blast-preview {
-  opacity:1;border-radius:.95cqw;background:#ffb83525;
-  box-shadow:inset 0 0 0 .32cqw #ec811ec4,inset 0 0 2cqw #ffcb4c55;
-  animation:blast-aim .18s var(--ease) backwards;
+.blast-preview {position:absolute;inset:0;pointer-events:none}
+.landing.blast-cell {
+  opacity:1;border-radius:12%;background:#ffb83532;
+  box-shadow:inset 0 0 0 .25cqw #ee962dc4;
+  animation:blast-aim .16s var(--ease) backwards;
 }
-@keyframes blast-aim {from{opacity:0;scale:.8}}
+@keyframes blast-aim {from{opacity:0}}
 .landing.torpedo-trail {box-shadow:none;z-index:2}
 .torpedo-trail::before,.torpedo-trail::after {
   content:"";position:absolute;top:50%;height:var(--run);left:30%;width:40%;
@@ -709,14 +738,14 @@
 .local-game .seat .identity strong::before {content:'';display:inline-block;width:.71em;height:.71em;vertical-align:.02em;margin-right:.4em;border-radius:50%;background:#263850;box-shadow:0 0 0 .1em #192d48}
 .local-game .player .identity strong::before {background:#fff}
 .local-game .player .turn {flex-basis:100%;font-size:.86em}
-.local-game .seat time {order:0;margin-left:auto;background:#dce9f9;border-radius:.64em;padding:.25em .58em;font-size:1.18em;font-weight:800;transition:background .24s,color .24s}
+:is(.local-game,.wifi-game) .seat time {order:0;margin-left:auto;background:#dce9f9;border-radius:.64em;padding:.25em .58em;font-size:1.18em;font-weight:800;transition:background .24s,color .24s}
 .local-game .seat strong {order:-1}
-.local-game .seat.on-move time {background:#183658;color:#fff;animation:tick-in .32s var(--pop)}
-.local-game .seat.on-move time.low {background:#c24139}
+:is(.local-game,.wifi-game) .seat.on-move time {background:#183658;color:#fff;animation:tick-in .32s var(--pop)}
+:is(.local-game,.wifi-game) .seat.on-move time.low {background:#c24139}
 @keyframes tick-in {from {scale:.88}}
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .local-game .duel-tools {grid-template-columns:repeat(4,1fr)}
-  .local-game .seat time {font-size:1.06em}
+  :is(.local-game,.wifi-game) .seat time {font-size:1.06em}
   .local-game .player .turn {flex-basis:auto;order:-1}
 }
 
@@ -727,7 +756,7 @@
 .landing.jelly-bead {box-shadow:none;z-index:4}
 .jelly-bead::before {content:"";position:absolute;inset:42%;background:radial-gradient(ellipse at 35% 30%,white 10%,currentColor 30% 58%,#246290 90%);box-shadow:0 0 0 .2cqw #19345e;border-radius:60% 46% 58% 52%}
 
-/* The gold rim marks the next piece to return. */
+/* The gold rim marks the most recently acquired movement. */
 .mezhnik .meals {
   position:absolute;z-index:1;top:1%;right:1%;height:33%;display:flex;align-items:center;
   color:white;font-size:1.36cqw;font-weight:800;text-shadow:0 .1em .22em #20132b;
@@ -742,6 +771,12 @@
   width:3.94cqw;background-color:#fff7cd;
   box-shadow:0 0 0 .19cqw #ffbf46,0 0 0 .34cqw #4e2868,0 .3cqw .55cqw #311e5a66;
 }
+.mezhnik .meals.many {
+  display:grid;grid-template-columns:repeat(var(--columns),1fr);
+  width:96%;height:auto;aspect-ratio:var(--columns) / var(--rows);top:0;right:2%;
+}
+.mezhnik .meals.many.split {height:100%;align-content:space-between}
+.mezhnik .meals.many i {width:100%;margin:0}
 .squares .take[data-meal=eat] {
   background-image:radial-gradient(circle,transparent 55%,#673695 56% 61%,#dfadff 62% 65%,transparent 66%);
 }

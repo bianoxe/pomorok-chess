@@ -20,16 +20,14 @@ function createPieceGuide(root,preview,source,sound) {
     grebzberger:['Проходит сквозь фигуры','#7cbffd'],
     torpedo:['Оглушает при старте','#ffb376'],
     pedestrian:['Ходит по диагонали','#66dace'],
-    chicken:['Растёт и несёт яйца','#ffcc69'],
     knightPawn:['Броня от диагоналей','#ff927e'],
     stone:['Берёт только король','#b5bfd1'],
-    preziden:['Меняет ход по кругу','#ffca65'],
     joker:['Копирует ходы фигур','#c59aff'],
     mezhnik:['Поглощает фигуры','#fd95af'],
-    saw:['Шагает как король и режет по диагонали','#ff987d'],
+    saw:['Прыгает ровно на 2 клетки в любую сторону','#ff987d'],
     frichikha:['Замораживает врагов','#74e4ff'],
     amazon:['Бьёт только издалека','#9cb5d7'],
-    svetogor:['Прыгает как конь','#89d3ff'],
+    svetogor:['Может съесть своих','#89d3ff'],
     dublded:['Строит стены','#9fdaa1']
   };
   const names=Object.keys(unique).filter(k=>armyCatalog[k].enabled!==false);
@@ -64,24 +62,10 @@ function createPieceGuide(root,preview,source,sound) {
   const memory='pomorok.learn.examples.v1';
   let learned={};
   try {learned=JSON.parse(localStorage.getItem(memory))||{}} catch {}
-  let turn,shown=false;
+  let shown=false;
   function changePage(dir,render) {
-    if (motion.phone.matches) {
-      render();
-      // The header is positioned against the viewport. Moving the static
-      // parent would temporarily re-anchor it over the text below the board.
-      if (dir==='open') appear((coursePanel.hidden ? panel : coursePanel).querySelector('.course-head'));
-      return;
-    }
-    if (reduced.matches || !document.startViewTransition) return render();
-    turn?.skipTransition();
-    root.dataset.turn=dir;
-    const next=turn=document.startViewTransition(()=>{
-      if (turn===next && active) render();
-    });
-    next.finished.finally(()=>{
-      if (turn===next) {delete root.dataset.turn;turn=null}
-    });
+    render();
+    if (dir==='open') appear((coursePanel.hidden ? panel : coursePanel).querySelector('.course-head'));
   }
   function completion(button,kind) {
     const count=pieceLessons[kind]?.length;
@@ -130,7 +114,7 @@ function createPieceGuide(root,preview,source,sound) {
       const dir={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key];
       if (!dir) return;
       e.preventDefault();
-      let next=pieces[(i+dir+names.length)%names.length];
+      let next=pieces[(i+dir+pieces.length)%pieces.length];
       if (e.key==='ArrowUp' || e.key==='ArrowDown') {
         // Rows have different lengths. Keep the focus near the same horizontal position.
         const rows=[...new Set(pieces.map(b=>b.offsetTop))];
@@ -144,8 +128,11 @@ function createPieceGuide(root,preview,source,sound) {
     roster.append(button);
     pieces.push(button);
   }
-  let returnToArmy;
-  function back() {
+  // Classic moves are available from the editor only, outside the special-piece roster.
+  names.push(...new Set(classicArmy));
+  let returnToArmy,returnToIsland;
+  function back(finished=false) {
+    if (returnToIsland) return returnToIsland(finished);
     if (returnToArmy) return returnToArmy();
     changePage('back',()=>browse(true));
   }
@@ -208,12 +195,12 @@ function createPieceGuide(root,preview,source,sound) {
     root.classList.toggle('browsing',active);
     library.hidden=!active;
     if (!active) return;
-    const list=motion.phone.matches ? $lib('.library-figures') : library;
+    const list=$lib('.library-figures');
     const scroll=list.scrollTop;
     tab(false);
     if(restore) {
       list.scrollTop=scroll;
-      const b=pieces[index];
+      const b=pieces[index] || pieces[0];
       b.focus({preventScroll:true});
       b.scrollIntoView({block:'nearest'});
     }
@@ -267,7 +254,8 @@ function createPieceGuide(root,preview,source,sound) {
     const last=step+1===pieceLessons[names[index]].length;
     const retry=mode==='done' && shown;
     $('.guide-next path').setAttribute('d',last?'M2 14l4-4 5 5L22 4l4 4-15 15Z':'M3 11h12V5l10 9-10 9v-6H3Z');
-    play.title=retry?'Попробовать самому':mode==='done'?(last?'К фигурам':'Дальше'):mode==='promotion'?'Выбери фигуру':mode==='playing'?'Смотри…':'Показать ход';
+    const exitTitle=returnToArmy?'К армии':'К фигурам';
+    play.title=retry?'Попробовать самому':mode==='done'?(last?exitTitle:'Дальше'):mode==='promotion'?'Выбери фигуру':mode==='playing'?'Смотри…':'Показать ход';
     play.setAttribute('aria-label',play.title);
     play.querySelector('span').textContent=play.title;
     play.classList.toggle('retry',retry);
@@ -275,7 +263,7 @@ function createPieceGuide(root,preview,source,sound) {
     // Keep the original recording key while showing just the outcome.
     copy.textContent=text.replace(' Нажми «Сначала», чтобы попробовать другой ход.','');
     copy.scrollTop=0;
-    if(mode==='playing') narration.stop();
+    if(mode==='playing' || !pieces[index]) narration.stop();
     else narration.speak(text);
     hint.textContent=caption;
     appear(copy);
@@ -339,15 +327,15 @@ function createPieceGuide(root,preview,source,sound) {
   function outcome(before,move) {
     if (rules.moveToUci(move)===current()[3]) return current()[4];
     if (move.promo) return 'Теперь на '+rules.sqName(move.to)+' стоит '+board.label(session.pos.board[move.to]).toLowerCase()+'.';
+    if (move.eat && move.captured[0]===before.turn && before.board[move.from][1]==='S') return 'Светогор съел свою фигуру и занял её место.';
+    if ((move.eat && move.captured[1]==='J') || (move.enter && before.board[move.from][1]==='J')) return 'Межник не получает способность Джокера.';
+    if (move.eat && move.captured[1]==='M') return before.meals?.[move.captureAt??move.to]?'Все фигуры из другого Межника перешли к твоему.':'Внутри другого Межника было пусто.';
     if (move.eat) return move.swallow?'Межник запомнил ходы поглощённой фигуры.':'Эта фигура не остаётся внутри Межника.';
     if (move.wall) return {step:'Дубльдед шагнул на свой кирпич и убрал его.',build:'На доске появился кирпич.',remove:'Дубльдед разобрал кирпич.'}[move.wall];
-    if (move.lay) return 'Яйцо появилось на доске. Оно вылупится через 10 твоих ходов.';
-    if (move.merge) return 'Две фигуры объединились и повысили уровень.';
     if (move.cross!=null) return move.captured?'Фигура соперника снята при проходе.':'Союзник остался на месте.';
     if (move.launch) return session.pos.stun?'Фигуры со звёздочками пропустят ход.':'В зоне оглушения не оказалось соперников.';
     const jump=Math.abs((move.from%8-move.to%8)*((move.from>>3)-(move.to>>3)));
     if (jump===2) return heading.textContent==='Конь'?'Конь прыгнул буквой «Г». Теперь попробуй забрать слона.':heading.textContent+' прыгнул как конь.';
-    if (before.board.some((piece,i)=>piece==='wE' && session.pos.board[i]==='wA')) return 'Из яйца вылупился Чикенбрежник первого уровня.';
     if (rules.inCheck(before)) return 'Шаха больше нет. Твой король в безопасности.';
     return (move.captured?'Взятие на ':'Ход на ')+rules.sqName(move.to)+'. Нажми «Сначала», чтобы попробовать другой ход.';
   }
@@ -366,10 +354,10 @@ function createPieceGuide(root,preview,source,sound) {
     const impact=board.play(before,move,dragged);
     arena.inert=false;
     if (move.launch) sound('ignite');
-    const cue=move.merge?'merge':move.eat?'gulp':move.launch?'blast':move.promo?'promo':
+    const cue=move.eat?'gulp':move.launch?'blast':move.promo?'promo':
       move.wall==='build'?'brick':move.wall?'pop':move.cross!=null?'pass':move.captured?'take':'move';
     timer=setTimeout(()=>{
-      if (!root.closest('[hidden],[inert]')) sound(cue,'w',move.launch?!!session.pos.stun:rules.birdLevel(session.pos.board[move.to]));
+      if (!root.closest('[hidden],[inert]')) sound(cue,'w',move.launch?!!session.pos.stun:undefined);
     },impact);
     const own=phase!=='playing';
     shown=!own;
@@ -378,10 +366,12 @@ function createPieceGuide(root,preview,source,sound) {
         {transform:'scale(1.08,.89)'},{transform:'translateY(-14%) rotate(6deg)',offset:.44},
         {transform:'translateY(1%) scale(1.04,.96)',offset:.78},{transform:'none'}
       ],{duration:480,easing:'ease-out'});
-      const kind=names[index];
-      learned[kind]=(learned[kind]||0)|(1<<step);
-      completion(pieces[index],kind);
-      try {localStorage.setItem(memory,JSON.stringify(learned))} catch {}
+      if (pieces[index]) {
+        const kind=names[index];
+        learned[kind]=(learned[kind]||0)|(1<<step);
+        completion(pieces[index],kind);
+        try {localStorage.setItem(memory,JSON.stringify(learned));globalThis.playerProfile?.change(memory)} catch {}
+      }
     }
     update('done',outcome(before,move),own?'Получилось!':'Теперь попробуй сам');
     if(own && step+1<pieceLessons[names[index]].length && rules.moveToUci(move)===current()[3]) {
@@ -433,6 +423,14 @@ function createPieceGuide(root,preview,source,sound) {
     timer=setTimeout(()=>finish(demo),850);
   };
   return {
+    fromIsland(kind,done) {
+      returnToIsland=done;
+      root.classList.add('island-lesson');
+      const backButton=coursePanel.querySelector('.guide-back');
+      backButton.title='К карте';
+      backButton.setAttribute('aria-label',backButton.title);
+      show(names.indexOf(kind),'start');
+    },
     fromArmy(kind,done) {
       returnToArmy=done;
       for (const b of root.querySelectorAll('.guide-back')) {
@@ -442,7 +440,9 @@ function createPieceGuide(root,preview,source,sound) {
       open(names.indexOf(kind));
     },
     enable(on) {
-      if (!on && returnToArmy) {
+      if (!on && (returnToArmy || returnToIsland)) {
+        returnToIsland=null;
+        root.classList.remove('island-lesson');
         returnToArmy=null;
         for(const b of root.querySelectorAll('.guide-back')) {
           b.title='К фигурам';
@@ -450,10 +450,9 @@ function createPieceGuide(root,preview,source,sound) {
         }
       }
       if (active===on) {
-        if (on && motion.phone.matches && library.hidden) back();
+        if (on && library.hidden) back();
         return;
       }
-      if (!on) {turn?.skipTransition();turn=null;delete root.dataset.turn}
       active=on;
       browse();
     },

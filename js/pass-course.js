@@ -13,32 +13,51 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
   const picker=$('.course-steps'),caption=$('.course-message p'),action=$('.course-go');
   const previousTask=$('.task-prev'),nextTask=$('.task-next');
   const button=$('.film-play'),slider=$('.film-track input');
+  const island=()=>root.classList.contains('island-lesson');
+  // These island lessons use the full library film and practice recordings.
+  const libraryAudio=()=>['svetogor','knightPawn','saw','dublded','mezhnik'].includes(kind);
+  const islandAudio=()=>island() && !libraryAudio();
   // All courses share the player, canvas and board input. Only the script
   // and progress belong to an individual piece.
-  const courses={grebzberger:createPassScript(rules),stone:createStoneScript(rules),knightPawn:createKnightPawnScript(rules),preziden:createPrezidenScript(rules),saw:createSawScript(rules),amazon:createAmazonScript(rules),svetogor:createSvetogorScript(rules),torpedo:createTorpedoScript(rules),pedestrian:createPedestrianScript(rules),joker:createJokerScript(rules),chicken:createChickenScript(rules),mezhnik:createMezhnikScript(rules),dublded:createDubldedScript(rules)};
-  let kind,chapters,shots,drills,length,storage,all,mask,bookmark,promotion;
+  const courses={grebzberger:createPassScript(rules),stone:createStoneScript(rules),knightPawn:createKnightPawnScript(rules),saw:createSawScript(rules),amazon:createAmazonScript(rules),svetogor:createSvetogorScript(rules),torpedo:createTorpedoScript(rules),pedestrian:createPedestrianScript(rules),joker:createJokerScript(rules),mezhnik:createMezhnikScript(rules),dublded:createDubldedScript(rules)};
+  const jokerIntro=createJokerIntro(rules);
+  // Match the library's drill chapters to the shorter island films.
+  const islandFilms={
+    amazon:{film:createAmazonIntro(rules),examples:[1,2,0,2,3,0,3]},
+    torpedo:{film:createTorpedoIntro(rules),examples:[0,1,2,3,1,4,3]}
+  };
+  const jokerAudio='assets/sound/island/joker-ru.mp3?v=3';
+  let kind,chapters,shots,cuts,drills,length,storage,all,mask,bookmark,promotion;
+  let shortJoker=false,islandFilm,bookmarks,bookmarkKey;
   function selectCourse(id) {
     kind=id;
-    ({chapters,shots,drills,length}=courses[id]);
+    shortJoker=id==='joker';
+    islandFilm=island()?islandFilms[id]:null;
+    bookmarkKey=islandFilm?id+'Time':shortJoker?'jokerTime':'time';
+    drills=courses[id].drills;
+    ({chapters,shots,length,cuts}=islandFilm?.film ?? (shortJoker?jokerIntro:courses[id]));
     all=(1<<drills.length)-1;
-    storage='pomorok.learn.'+id+'.v'+({grebzberger:3,stone:3,knightPawn:1,preziden:1,saw:2,amazon:1,svetogor:1,torpedo:2,pedestrian:2,joker:1,chicken:1,mezhnik:2,dublded:1})[id];
+    storage='pomorok.learn.'+id+'.v'+({grebzberger:3,stone:3,knightPawn:2,saw:4,amazon:1,svetogor:2,torpedo:2,pedestrian:2,joker:1,mezhnik:2,dublded:2})[id];
     let saved={};
     try {
       saved=JSON.parse(localStorage.getItem(storage))||{};
-      if(id==='preziden' && saved.mask==null) {
-        // The three original examples still open the course in the same order.
-        saved.mask=JSON.parse(localStorage.getItem('pomorok.learn.examples.v1'))?.preziden & 7;
+      if(id==='dublded' && saved.mask==null) {
+        // Keep solved exercises except the two replaced positions. Restart the shorter film.
+        saved.mask=JSON.parse(localStorage.getItem('pomorok.learn.dublded.v1'))?.mask & 0b01101111;
       }
       if(id==='saw' && saved.mask==null) {
-        // Insert the two-way capture after the first step. The new finale
-        // requires a second capture, so only the first six old stars transfer.
-        const old=JSON.parse(localStorage.getItem('pomorok.learn.saw.v1'))?.mask;
-        saved.mask=(old&1) | ((old&62)<<1);
+        // Exercises 3–5 still ask for the same moves.
+        const old=JSON.parse(localStorage.getItem('pomorok.learn.saw.v3'));
+        saved.mask=old?.mask & 0b00011100;
+      }
+      if(id==='knightPawn' && saved.mask==null) {
+        // Keep earned stars. Old playback positions no longer match the armour examples.
+        saved.mask=JSON.parse(localStorage.getItem('pomorok.learn.knightPawn.v1'))?.mask;
       }
       if(id==='svetogor' && saved.mask==null) {
-        // Jump, escape and adjacent check are now tasks 2, 4 and 6.
-        const old=JSON.parse(localStorage.getItem('pomorok.learn.examples.v1'))?.svetogor;
-        saved.mask=((old&1)<<1) | ((old&2)<<2) | ((old&4)<<3);
+        // Only the diagonal capture and the free escape are unchanged.
+        const old=JSON.parse(localStorage.getItem('pomorok.learn.svetogor.v1'))?.mask;
+        saved.mask=(old??0)&9;
       }
       if(id==='amazon' && saved.mask==null) {
         // The old diagonal, jump and retreat examples are now tasks 2, 5 and 3.
@@ -69,10 +88,16 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       }
     } catch {}
     mask=saved.mask&all;
-    bookmark=Math.max(0,Math.min(length,Number(saved.time)||0));
+    // The exercises are shared. The two recordings have different timelines.
+    bookmarks={time:saved.time,[id+'Time']:saved[id+'Time']};
+    bookmark=Math.max(0,Math.min(length,Number(saved[bookmarkKey])||0));
   }
   const unsolved=()=>Math.max(0,drills.findIndex((_,i)=>!(mask&(1<<i))));
-  const save=()=>{try {localStorage.setItem(storage,JSON.stringify({mask,time:bookmark}))} catch {}};
+  const save=()=>{
+    if(window.replayView)return;
+    bookmarks[bookmarkKey]=bookmark;
+    try {localStorage.setItem(storage,JSON.stringify({mask,...bookmarks}));globalThis.playerProfile?.change(storage)} catch {}
+  };
   let stage,session,frame,playing=false,movie=false,muted,clip=null;
   let index=0,chapter=-1,shot=null,time=0,anchor=0,fallback=false;
   let task,started,scene,bad,drag,hover,hint=false,hintAt=0,dragId,wasPlaying=false;
@@ -122,7 +147,8 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     $('.course-head h2').textContent=armyCatalog[id].name;
     $('.course-count').dataset.subject=armyCatalog[id].name;
     hero.src=pieceArt('w',id);
-    const src='assets/sound/'+id+'-ru.mp3?v='+(id==='stone'||id==='saw'?7:['torpedo','pedestrian','dublded','mezhnik'].includes(id)?6:id==='joker'||id==='chicken'?5:4);
+    const src=shortJoker?jokerAudio:islandAudio()?'assets/sound/island/'+id+'-ru.mp3':
+      'assets/sound/'+id+'-ru.mp3?v='+(id==='saw'?9:id==='stone'||id==='dublded'||id==='mezhnik'?7:['torpedo','pedestrian'].includes(id)?6:id==='joker'||id==='svetogor'||id==='knightPawn'?5:4);
     if(voice.getAttribute('src')!==src) voice.src=src;
     delete panel.dataset.mode;
   }
@@ -143,8 +169,9 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
   master?.addEventListener('click',syncMute);
   for(const button of speakers) button.onclick=()=>mute(!muted);
   function say(text,tone='') {
+    if(island() && !movie && panel.dataset.phase==='playing') tone='good';
     panel.dataset.tone=tone;
-    if(!movie && !window.replayView) narration.speak(text);
+    if(!movie && !window.replayView) narration.speak(text,islandAudio());
     const reaction=$('.course-reaction');
     const symbol=tone==='good'?(mask===all?trophy:star):tone==='error'?bulb:'';
     reaction.innerHTML=symbol;
@@ -275,6 +302,8 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     $('.film-mode').setAttribute('aria-pressed',watch);
     $('.try-mode').setAttribute('aria-pressed',!watch);
     $('.film-controls').hidden=!watch;
+    $('.film-skip').hidden=!watch || !island();
+    $('.to-battle').hidden=$('.to-film').hidden=watch || !island();
     $('.course-actions').hidden=watch;
     previousTask.hidden=nextTask.hidden=watch;
     $('.course-redo').hidden=!watch;
@@ -305,22 +334,17 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     const cross=s.move.cross!=null;
     function cue(at,kind) {
       const mark=(s.at??0)+at/(s.speed??1);
-      if(before<mark && now>=mark) sound(kind,s.pos.turn,kind==='merge'?rules.birdLevel(s.after.board[s.move.to]):undefined);
+      if(before<mark && now>=mark) sound(kind,s.pos.turn);
     }
-    if(s.move.wall==='build') {
-      cue(.68,'brick');
-      if(s.pos.firstWall?.w!=null) cue(.82,'pop');
-    }
+    if(s.move.wall==='build') cue(.68,'brick');
     else if(s.move.wall==='remove') cue(.44,'pop');
     else if(s.move.wall==='step') {cue(.44,'pop');cue(.59,'move')}
+    else if(s.move.eat && s.pos.board[s.move.from]==='wS') cue(.53,'svetogor');
     else if(s.move.eat || s.move.enter) {
       if(cross) cue(.36,'pass');
       cue(cross?1.2:.59,'gulp');
     }
-    else if(s.move.lay) cue(.73,'pop');
-    else if(s.move.merge) cue(.62,'merge');
     else cue(cross?.38:.54,cross?'pass':'move');
-    if(s.pos.brood && s.pos.board.some((p,i)=>p==='wE' && s.after.board[i]==='wA')) cue(.9,'promo');
     if(s.move.captured && !s.move.eat) cue(cross?1.1:.5,'pop');
     if(s.pos.board[s.move.from]==='wJ') cue(.14,'joker');
     if(s.move.launch) {cue(.1,'ignite');cue(.65,'blast')}
@@ -329,13 +353,6 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     if(s.alarm || s.check || s.mate || s.fork || s.threat || s.attack || s.rays) cue(cross?1.56:.83,'check');
   }
   const hero=$('.lesson-hero');
-  function draw(s,t,extra) {
-    const moving=stage.draw(s,t,extra);
-    if(kind!=='preziden') return;
-    const piece=rules.isPreziden(moving)?moving:s.pos.board[extra?.from] ?? s.pos.board.find(rules.isPreziden);
-    const src=board.image(piece);
-    if(hero.getAttribute('src')!==src) hero.src=src;
-  }
   // Short screens can fit only two subtitle lines. Follow the narration
   // without moving the board, controls or any manually scrolled practice text.
   let lastProgress=-1,secondHalf=false;
@@ -352,7 +369,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
         title(chapter=s.chapter);
         window.demoLog?.emit('chapter',chapter);
         slider.min=chapters[chapter].start;
-        slider.max=chapters[chapter].end;
+        slider.max=Math.min(chapters[chapter].end,filmEnd());
         lastProgress=-1;
         if (!reduced.matches) track.animate([{scale:'1 .56'},{scale:'1 1.18',offset:.54},{scale:'1 1'}],{duration:370});
       }
@@ -366,17 +383,22 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       }
     }
     if(tick) effects(s,previous-s.start,time-s.start);
-    draw(s,time-s.start);
+    stage.draw(s,time-s.start);
     if (tick && motion.phone.matches && Math.abs(time-lastProgress)<.065) return;
     lastProgress=time;
     slider.value=time;
-    const {start,end}=chapters[chapter];
+    const {start}=chapters[chapter],end=Number(slider.max);
     const percent=Math.min(100,Math.max(0,100*(time-start)/(end-start)));
     track.style.setProperty('--filled',percent+'%');
     slider.setAttribute('aria-valuetext',Math.round(percent)+'%');
   }
   const track=$('.film-chapters');
-  const playbackEnd=()=>clip===null?length:chapters[clip].end;
+  // The mobile recording ends just after the last word. Use the same cutoff
+  // for silent playback and the last chapter's scrubber.
+  // The final invitation in each full recording plays when the match opens.
+  const mobileDuration={grebzberger:77.84,pedestrian:82.95};
+  const filmEnd=()=>island()?(libraryAudio()?shots.at(-1).start:mobileDuration[kind]??length):length;
+  const playbackEnd=()=>clip===null?filmEnd():Math.min(chapters[clip].end,filmEnd());
   function transport() {
     control(button,playing?icon('M8 5v14m8-14v14'):triangle,playing?'Пауза':'Смотреть');
   }
@@ -394,10 +416,14 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     if(clip!==null) return practice(index,true);
     drawMovie(length);
     save();
+    if(island()) return practice(index);
     phase('end');
     $('.film-controls').hidden=true;
     $('.course-actions').hidden=false;
     control(action,hand,'Попробовать самому');
+  }
+  function skipCut(t) {
+    return cuts.find(c=>t>=c.start && t<c.end)?.end ?? t;
   }
   function tick(now) {
     if(!playing) return;
@@ -407,7 +433,8 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     }
     const t=fallback?(now-anchor)/1000:voice.currentTime;
     if(t>=playbackEnd() || (!fallback && voice.ended)) return finishMovie();
-    if (t!==time) drawMovie(t,true);
+    if (skipCut(t)!==t) seek(t);
+    else if (t!==time) drawMovie(t,true);
     window.demoLog?.film('sync',kind,time,chapter,muted);
     frame=requestAnimationFrame(tick);
   }
@@ -429,23 +456,35 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     frame=requestAnimationFrame(tick);
   }
   function seek(t) {
+    t=skipCut(t);
     if(!voice.error) voice.currentTime=t;
     anchor=performance.now()-t*1000;
     drawMovie(t);
     window.demoLog?.film('seek',kind,time,chapter,muted);
   }
   function watch(t,part=null) {
+    // Only a requested exercise example uses the matching detailed chapter.
+    if(shortJoker) {
+      const film=part===null?jokerIntro:courses.joker;
+      if(shots!==film.shots) {
+        pause();
+        ({chapters,shots,length,cuts}=film);
+        voice.src=part===null?jokerAudio:'assets/sound/joker-ru.mp3?v=5';
+        delete panel.dataset.mode;
+      }
+    }
     mode(true);
     scene=null;
     phase('watch');
     clip=part;
     chapter=-1;shot=null;
-    control($('.try-mode'),hand,part===null?'Попробовать':'К заданию');
-    seek(t);
+    control($('.try-mode'),hand,part!==null?'К заданию':'Попробовать');
+    if(island()) control($('.film-skip'),next,part!==null?'К заданию':'Играть');
+    seek(part===null?t:chapters[part].start);
     resume();
   }
   slider.onpointerdown=()=>{wasPlaying=playing;pause()};
-  slider.oninput=()=>seek(Math.min(Number(slider.value),chapters[chapter].end-.001));
+  slider.oninput=()=>seek(Math.min(Number(slider.value),Number(slider.max)-.001));
   function release(){
     if(wasPlaying && movie && !panel.hidden) resume();
     wasPlaying=false;
@@ -466,7 +505,15 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
   $('.film-mode').onclick=()=>{
     if(!movie || time===length || clip!==null) watch(bookmark>=length?0:bookmark);
   };
-  $('.try-mode').onclick=()=>{if(movie) practice(index,clip!==null)};
+  $('.film-skip').onclick=$('.try-mode').onclick=()=>{if(movie) practice(index,clip!==null)};
+  const exampleChapter=part=>islandFilm?.examples[part]??part;
+  $('.to-film').onclick=()=>{
+    if(hint && panel.dataset.phase==='ready') {
+      const part=drills[index].chapter;
+      watch(0,exampleChapter(part));
+    } else watch(0);
+  };
+  $('.to-battle').onclick=()=>showLibrary('direct');
   function pawnHint(d,i,legal,dx,dy) {
     const target=d.pos.board[i],piece=d.pos.board[d.move.from];
     const h=specialPawnHints;
@@ -488,7 +535,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     const dx=i%8-from%8,dy=(i>>3)-(from>>3);
     const path=[];
     const diagonal=Math.abs(dx)===Math.abs(dy);
-    if(!dx || !dy || ((kind==='saw' || kind==='amazon' || kind==='preziden') && diagonal)) {
+    if(!dx || !dy || (kind==='amazon' && diagonal)) {
       const step=Math.sign(dx)+8*Math.sign(dy);
       for(let at=from+step;at!==i+step;at+=step) if(d.pos.board[at]) path.push(at);
     }
@@ -498,26 +545,14 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     const specialPawn=kind==='stone'||kind==='knightPawn';
     if(specialPawn) msg=pawnHint(d,i,legal,dx,dy);
     else if(kind==='svetogor') {
-      const jump=Math.abs(dx*dy)===2,near=Math.max(Math.abs(dx),Math.abs(dy))===1;
+      const near=Math.max(Math.abs(dx),Math.abs(dy))===1;
       if(legal) {
         const check=rules.inCheck(rules.makeMove(d.pos,legal));
         msg=check && d.kind==='mate'?svetogorHints.mate:check && d.kind==='check'?svetogorHints.close:d.tip;
       }
-      else if(d.check && jump) msg=svetogorHints.jump;
-      else if(d.pos.board[i]==='wP') msg=svetogorHints.friend;
-      else if(jump && d.pos.board[i]==='bB') msg=svetogorHints.guard;
-      else if(near || jump) msg=svetogorHints.danger;
+      else if(near && d.pos.board[i]==='wP') msg=svetogorHints.guard;
+      else if(near) msg=svetogorHints.danger;
       else msg=d.check?svetogorHints.step:svetogorHints.direction;
-    }
-    else if(kind==='preziden') {
-      const type=rules.movementType(d.pos.board[from]);
-      if(legal) msg=d.kind==='check' && type==='n'?prezidenHints.check:d.tip;
-      else if((type==='r' && (!dx || !dy) || type==='b' && diagonal) && path.length && path[0]!==i) {
-        obstruction=path[0];
-        msg=prezidenHints.blocked;
-      }
-      else if(d.pos.board[i]?.[0]==='w') msg=prezidenHints.friend;
-      else msg=prezidenHints[type];
     }
     else if(kind==='amazon') {
       const near=Math.max(Math.abs(dx),Math.abs(dy))===1;
@@ -547,19 +582,6 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       else if(target && rules.isRoyal(target)) msg='Королей глотать нельзя. Попробуй другой ход.';
       else if(d.pass && target==='bN') msg='На коня вставать нельзя. Пройди сквозь него.';
       else if(!legal && !near && !d.pos.meals?.[from]) msg='Межник пока пуст. Он может шагнуть только на одну клетку.';
-      else msg=d.tip;
-    }
-    else if(kind==='chicken') {
-      const target=d.pos.board[i],level=rules.birdLevel(d.pos.board[from]);
-      const diagonal=Math.abs(dx)===1 && Math.abs(dy)===1;
-      if(d.shield) msg=d.tip;
-      else if(!legal && target==='wE') msg='Яйцо уже на доске. Оно не ходит. Выбери свободную клетку.';
-      else if(!legal && diagonal && level<3 && target) msg='Клетка занята. Яйцо можно отложить только на пустую клетку.';
-      else if(!legal && diagonal && level<3 && d.pos.brood?.[from]) msg='Счётчик ещё не исчез. Пока можно только ходить или брать.';
-      else if(d.elbow && legal && !legal.lay) msg='Так пойдёт сам Чикенбрежник. Для кладки выбери значок яйца.';
-      else if(!legal && level===1 && Math.max(Math.abs(dx),Math.abs(dy))>1) msg='На первом уровне можно шагнуть только на одну клетку.';
-      else if(!legal && Math.max(Math.abs(dx),Math.abs(dy))>2) msg='Даже на третьем уровне нельзя пройти больше двух клеток.';
-      else if(legal?.lay && !d.move.lay) msg='Так ты отложишь яйцо. Для хода выбери точку или фигуру.';
       else msg=d.tip;
     }
     else if(kind==='joker') {
@@ -595,12 +617,13 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       else msg=launch?'В первый ход можно пройти до трёх клеток.':'После первого хода можно пройти только одну или две клетки.';
     }
     else if(kind==='saw') {
-      if(legal) msg=d.kind==='both' && legal.captured?sawHints.missed:d.tip;
-      else if(!diagonal) msg=sawHints.direction;
-      else if(path.length>1) msg=sawHints.blocked;
-      else if(edge && d.pos.board[i]==='bP') msg=sawHints.edge;
-      else if(d.pos.board[i]==='wP') msg=sawHints.ally;
-      else if(d.pos.board[i]) msg=sawHints.occupied;
+      const distance=Math.max(Math.abs(dx),Math.abs(dy));
+      if(d.pos.board[i]?.[0]==='w') msg=sawHints.ally;
+      else if(distance<2) msg=sawHints.near;
+      else if(distance>2) msg=sawHints.range;
+      else if(dx && dy && Math.abs(dx)!==Math.abs(dy)) msg=sawHints.direction;
+      else if(dx && dy && d.pos.board[i]==='bР') msg=sawHints.armor;
+      else if(d.kind==='both' && legal?.captured) msg=sawHints.missed;
       else msg=d.tip;
     }
     else if(dx && dy) msg='По диагонали нельзя. Попробуй по прямой.';
@@ -612,7 +635,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     else msg=d.tip;
     say(msg,'error');
     const badWall=kind==='dublded' && d.pos.board[from]==='wD' && Math.max(Math.abs(dx),Math.abs(dy))===2;
-    bad={bad:[from,i],badWall,stop:obstruction??(kind==='torpedo'?path[0]:path[1])??i,edge:(kind==='grebzberger'||kind==='saw') && edge,start:performance.now()};
+    bad={bad:[from,i],badWall,stop:obstruction??(kind==='torpedo'?path[0]:path[1])??i,edge:kind==='grebzberger' && edge,start:performance.now()};
     if(specialPawn && msg===specialPawnHints.armor) bad.armor=i;
     revealAfterMistake();
     if(!muted) sound('move','b');
@@ -633,13 +656,9 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     title(index=i);
     task=d;
     if(kind==='dublded') d.walls??=d.moves.filter(m=>m.wall);
-    if(kind==='chicken') {
-      d.eggs??=d.moves.filter(m=>m.lay).map(m=>m.to);
-      d.merges??=d.moves.filter(m=>m.merge).map(m=>m.to);
-    }
     $('.pass-picker h3').textContent=d.name;
     const before=scene?.after||scene?.pos;
-    scene={pos:d.pos,royals:d.royals,guard:d.guard,shift:d.shift,shield:d.shield,lines:d.lines,order:d.order};
+    scene={pos:d.pos,royals:d.royals,guard:d.guard,shift:d.shift,lines:d.lines};
     if(kind==='svetogor') scene.check=d.check;
     if (!reduced.matches) {
       // Match identical pieces once. Leave stationary kings on their squares.
@@ -684,7 +703,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       if(d.reply) {
         // Pause for the stun, then animate the opponent. Only the second
         // white move earns the star. Switching tasks cancels this same frame.
-        draw(scene,t);
+        stage.draw(scene,t);
         if(scene===d.reply) {
           if(t>=1.87 && !narration.busy) return practice(index,false,d.next);
         } else if(t>=1.75 && !narration.busy) {
@@ -697,19 +716,24 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
         return;
       }
       const final=(mask|(1<<index))===all && (mask!==all || index===drills.length-1);
-      const awardAt=final?2.12:1.46;
+      const direct=island();
+      const awardAt=direct?1.17:final?2.12:1.46;
       if(last<awardAt && t>=awardAt && t<awardAt+.12) reward(scene.move.to);
       last=t;
-      draw(scene,t,{celebrate:final});
-      if(t>=(final?2.7:2.04) && !narration.busy) {
+      stage.draw(scene,t,{celebrate:final});
+      if(t>=(direct?1.8:final?2.7:2.04) && !narration.busy && !(direct && menu.open)) {
         mask|=1<<index;
         save();progress();
+        if(direct) {
+          if(final) return showLibrary(true);
+          return practice(index+1<drills.length?index+1:unsolved());
+        }
         phase('done');
         session.pos=scene.after;
         board.load(session,false);
         markSteps(index);
         const complete=final;
-        const success=scene.move.cross!=null && d.passSuccess || d.success;
+        const success=d.success;
         say(complete?'*Урок пройден!* '+success:success,'good');
         $('.course-redo').hidden=false;
         // The green Next button takes over from the arrow after a solution.
@@ -724,9 +748,11 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       }
     } else {
       if(bad && now-bad.start>1060) bad=null;
-      draw(scene,t,{
-        from:d.move.from,hover,drag,relevantKings:['both','check'].includes(d.kind),
-        walls:d.walls,eggs:d.eggs,merges:d.merges,dots:destinations(d.moves),help:hint?destinations(d.solutions):[],
+      stage.draw(scene,t,{
+        from:d.move.from,drag,relevantKings:['both','check'].includes(d.kind),cellsOnly:island(),
+        // A stationary pointer can enter a square as the mobile board slides in.
+        hover:kind==='grebzberger' && motion.phone.matches && !drag ? null : hover,
+        walls:d.walls,dots:destinations(d.moves),help:hint?destinations(d.solutions):[],
         hintTime:reduced.matches?1:(now-hintAt)/1000,...bad,elapsed:bad?(now-bad.start)/1000:0
       });
     }
@@ -750,7 +776,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       const king=rules.findKing(scene.after,'b');
       const dx=king%8-move.to%8,dy=(king>>3)-(move.to>>3);
       scene.check=[move.to,king];
-      if(kind==='grebzberger' || (kind==='saw' && Math.max(Math.abs(dx),Math.abs(dy))>1))
+      if(kind==='grebzberger')
         scene.check.push(king+Math.sign(dx)+8*Math.sign(dy));
     }
     if(kind==='stone'||kind==='knightPawn') {
@@ -758,14 +784,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       if(d.horse) scene.path=false;
       say(d.action);
     }
-    else if(kind==='preziden') {
-      scene.horse=rules.movementType(d.pos.board[move.from])==='n';
-      scene.path=!scene.horse;
-      say(d.action);
-    }
     else if(kind==='svetogor') {
-      scene.horse=d.horse;
-      scene.path=!d.horse;
       if(d.check) {scene.block=d.check;scene.escape=true}
       if(d.kind==='mate') scene.mate='svetogor';
       say(d.action);
@@ -780,18 +799,12 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       say(d.action);
     }
     else if(kind==='dublded') {
-      Object.assign(scene,{order:d.order,lines:d.lines,then:d.then,alarm:d.alarm,finishWall:d.finishWall});
+      Object.assign(scene,{lines:d.lines,then:d.then,alarm:d.alarm});
       say(d.action);
     }
     else if(kind==='mezhnik') {
       scene.rays=d.rays;
       scene.trapped=d.trapped;
-      say(d.action);
-    }
-    else if(kind==='chicken') {
-      scene.shield=d.shield;
-      scene.attack=d.attack;
-      scene.elbow=d.elbow;
       say(d.action);
     }
     else if(kind==='joker') {
@@ -857,11 +870,11 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     if(promotion) return practice(index,true);
     if(movie) return practice(index);
     if(panel.dataset.phase==='done') {
-      if(action.dataset.finish==='true') return showLibrary();
+      if(action.dataset.finish==='true') return showLibrary(true);
       return practice(index+1<drills.length?index+1:unsolved());
     }
     const d=drills[index];
-    if(hint) return watch(chapters[d.chapter].start,d.chapter);
+    if(hint) return watch(0,exampleChapter(d.chapter));
   };
   function suspend() {wasPlaying=continueMovie=false;pause();narration.stop()}
   // A swipe can end outside a range input without dispatching pointerup on it.
@@ -871,11 +884,16 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
   addEventListener('pagehide',suspend);
   const lobby=root.closest('.lobby');
   if(lobby) new MutationObserver(()=>{if(lobby.inert) suspend()}).observe(lobby,{attributes:true,attributeFilter:['inert']});
-  for(const id of Object.keys(courses)) {selectCourse(id);progress()}
+  for(const id of Object.keys(courses)) {
+    if(armyCatalog[id].enabled===false) continue;
+    selectCourse(id);
+    progress();
+  }
   if(window.replayView)Object.assign(window.replayView,{
     film(t,on,speed,audible){
       if(panel.hidden)return;
       if(!movie)watch(t);
+      t=skipCut(t);
       drawMovie(t);
       if(button.dataset.replay!==String(on)){
         button.dataset.replay=String(on);
@@ -910,6 +928,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
       panel.hidden=false;
       panel.scrollTop=0;
       index=unsolved();
+      if(island()) narration.prepare(drills[index].load().goal,islandAudio());
       scene=null;
       if(part==='try') practice(index);
       else watch(part==='start'||bookmark>=length?0:bookmark);

@@ -12,10 +12,6 @@ const pieceGestures = {
     [ 90, -6,  1, -10, 111, 82],
     [  0, -2, -3,   5,  98,106]
   ],
-  preziden: [
-    [90,0,1,-6,109,88],[145,7,-15,11,97,107],[95,6,1,0,110,86],
-    [125,-7,0,-8,99,103],[135,0,-7,4,100,102],[0,0,0,0,100,100]
-  ],
   // A diagonal glide, then a counter-lean as the base catches up.
   bishop: [
     [115, -8, -1,  -8, 103, 92],
@@ -103,16 +99,8 @@ const pieceGestures = {
     [120,-2,-4,-9,103,98],[100,0,0,4,105,94],[0,0,0,0,100,100]
   ],
   svetogor: [
-    [110,0,0,-4,110,83],[190,2,-19,8,96,108],
-    [100,0,2,-2,117,81],[110,0,-4,1,98,107],[0,0,0,0,100,100]
-  ],
-  chicken: [
-    [90,  0,  2, -7, 110, 84],
-    [140,-4,-18,-12,  95,106],
-    [85, -2,  1,  5, 112, 82],
-    [90,  2, -9,  6,  98,104],
-    [110, 0,  1,-18, 106, 93],
-    [0,   0,  0,  4,  99,102]
+    [120,0,2,0,112,85],[135,0,-5,0,96,115],
+    [95,0,2,0,119,79],[145,0,-2,0,98,106],[0,0,0,0,100,100]
   ],
   dublded: [
     [110, -3,  0, -10, 104, 93],
@@ -133,7 +121,7 @@ const pieceGestures = {
 function bindPieceMotion(art,kind) {
   const {spring}=motion;
   const rest=[0,0,0,0,100,100];
-  const rate={knight:29,preziden:32,bishop:23,rook:33,queen:19,frichikha:31,amazon:28,torpedo:39,pedestrian:33,pawn:34,stone:29,knightPawn:35,king:22,dublded:31,chicken:36,grebzberger:32,saw:35,mezhnik:34,chikipibarunya:31,joker:34,svetogor:30}[kind];
+  const rate={knight:29,bishop:23,rook:33,queen:19,frichikha:31,amazon:28,torpedo:39,pedestrian:33,pawn:34,stone:29,knightPawn:35,king:22,dublded:31,grebzberger:32,saw:35,mezhnik:34,chikipibarunya:31,joker:34,svetogor:30}[kind];
   const channel=draw=>spring(draw,rate*rate,rate*1.55);
   const axes=[
     channel(x=>art.style.setProperty('--shift',x+'%')),
@@ -229,24 +217,28 @@ const pawnRules={
 };
 const pieceNotes={
   knight:'Прыгает буквой «Г» через любые фигуры.',
-  preziden:'Конь → ладья → слон → конь. Смена после каждого своего хода.',
   rook:'Ходит по вертикали и горизонтали на любое расстояние.',
   bishop:'Ходит по диагонали на любое расстояние.',
   grebzberger:'Проходит по прямой сквозь одну фигуру. Вражескую забирает.',
-  saw:'Ходит и бьёт как король. По диагонали проходит сквозь одну фигуру, забирая врага.',
-  mezhnik:'Ходит как король и перенимает ходы поглощённых фигур.',
-  chicken:'Ходит на клетку по прямой и откладывает яйца. Один на армию.',
+  saw:'Прыгает ровно на две клетки в любом направлении. Бьёт на клетке приземления.',
+  mezhnik:'Шагает как король. Получает ходы съеденных фигур, кроме пешек и Джокера.',
   frichikha:'Прыгает на две клетки по прямой и замораживает соседних врагов.',
   queen:'Ходит по прямой и диагонали на любое расстояние.',
   amazon:'Ходит как ферзь и конь, кроме восьми соседних клеток.',
   joker:'Копирует ходы фигур обоих цветов в квадрате 5×5.',
   king:'Ходит на одну клетку в любом направлении.',
-  svetogor:'Не боится обычного короля. Вне шаха может прыгнуть конём.',
-  dublded:'Ставит до двух кирпичей. Третий заменяет самый старый.',
+  svetogor:'Может съесть свою фигуру на соседней клетке и занять её место. Не боится обычного короля.',
+  dublded:'Ставит до двух кирпичей. Свой кирпич можно убрать.',
   ...pawnRules
 };
+// Keep the two-row phone picker readable even at 320px.
+const shortNotes={
+  pedestrian:'Ходит и бьёт по диагонали на 1 клетку. В первый ход может пройти на 2 вперёд по диагонали.',
+  torpedo:'Первый ход вперёд до 3 клеток оглушает соседних врагов на ход. Далее до 2 клеток.',
+  knightPawn:'Идёт на 1 вперёд, бьёт по диагонали. По диагонали её взять нельзя.'
+};
 
-function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
+function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsland,onChange}) {
   const {spring} = motion;
   const $ = s=>root.querySelector(s);
   const squads = $('.squads');
@@ -274,12 +266,11 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
   // A five-by-five motif for each piece. Dots show movement, squares the brick range.
   const patterns = {
     grebzberger: ['..o..','..e..','oe+eo','..e..','..o..'],
-    saw: ['o...o','.eoe.','.o+o.','.eoe.','o...o'],
+    saw: ['o.o.o','.....','o.+.o','.....','o.o.o'],
     mezhnik: ['.....','.ooo.','.o+o.','.ooo.','.....'],
     chikipibarunya: ['o.o.o','.ooo.','oo+oo','.ooo.','o.o.o'],
     joker: ['#####','#ooo#','#o+o#','#ooo#','#####'],
-    svetogor: ['.o.o.','ooooo','.o+o.','ooooo','.o.o.'],
-    chicken: ['.....','.eoe.','.o+o.','.eoe.','.....'],
+    svetogor: ['.....','.ooo.','.o+o.','.ooo.','.....'],
     bishop:  ['o...o','.o.o.','..+..','.o.o.','o...o'],
     knight:  ['.o.o.','o...o','..+..','o...o','.o.o.'],
     rook:    ['..o..','..o..','oo+oo','..o..','..o..'],
@@ -295,7 +286,6 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     dublded: ['#####','#ooo#','#o+o#','#ooo#','#####']
   };
   function moveGlyph(kind) {
-    if (kind==='preziden') kind='knight';
     if (!patterns[kind]) return '';
     // Draw the same 5×5 movement map with one path per paint, instead
     // of laying out 25 separate SVG elements on every card.
@@ -331,7 +321,8 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     card.addEventListener('pointerdown',center);
   }
   for (const kind of entries) {
-    const {name,cost}=armyCatalog[kind];
+    const {name}=armyCatalog[kind];
+    const cost=piecePrice(kind,0);
     const card = document.createElement('button');
     card.className='piece-card';
     card.dataset.piece=kind;
@@ -348,43 +339,37 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     cards[kind]=card;
   }
 
-  for (const [kind,rule] of Object.entries(pawnRules)) cards[kind].setAttribute('aria-description',rule);
-  cards.preziden.title='Начинает как конь. После каждого своего хода, включая взятие, меняет способ движения. Значок показывает текущий ход.';
-  cards.preziden.setAttribute('aria-description',cards.preziden.title);
+  for (const [kind,rule] of Object.entries(pawnRules)) cards[kind]?.setAttribute('aria-description',rule);
   cards.grebzberger.title='Ходит по прямой, как ладья. Может пройти сквозь одну фигуру и остановиться на любой свободной клетке за ней до следующей фигуры. Союзник остаётся, противник снимается. На занятую клетку встать нельзя.';
-  cards.saw.title='Ходит и бьёт на любую соседнюю клетку. По диагонали ходит как слон и может пройти сквозь одну фигуру. Врага забирает, союзник остаётся на месте. Соседнего врага по диагонали можно взять и прямо на его клетке, и на проходе.';
-  cards.mezhnik.title='Всегда может шагнуть на одну клетку в любую сторону, как король. Поглощает своих и чужих и навсегда получает их ходы. Своя фигура может сама зайти в пасть обычным ходом. Вернуть её на доску нельзя. Королей глотать нельзя. Пешки, яйца и кирпичи не дают ходов.';
+  cards.saw.title=pieceNotes.saw;
+  cards.mezhnik.title='Всегда может шагнуть на одну клетку в любую сторону, как король. Поглощает своих и чужих и навсегда получает их ходы. Своя фигура может сама зайти в пасть обычным ходом. Вернуть её на доску нельзя. Королей глотать нельзя. От другого Межника получает все фигуры внутри. Джокер, пешки и кирпичи не дают ходов.';
   cards.joker.title='Ходит как король и копирует ходы фигур обоих цветов в квадрате 5×5, кроме пешек, королей и других Джокеров.';
   if (cards.frichikha) cards.frichikha.title='Прыгает на две клетки по прямой, только на пустое поле. Замораживает соседних врагов, кроме короля. В ледяном плену можно только взять саму Фричиху.';
   cards.amazon.title='Ходит и бьёт как ферзь или конь, кроме восьми соседних клеток. По прямой и диагонали путь должен быть свободен. Конём можно прыгать через фигуры.';
-  cards.svetogor.title='Заменяет короля. Может подойти к обычному королю вплотную. Вне шаха также прыгает конём.';
-  cards.dublded.title='Ставит до двух кирпичей через клетку. Третий заменяет самый старый.';
-  cards.chicken.title='Один на армию. Ходит на клетку по прямой. Кладёт яйцо по диагонали раз в 15 своих ходов. Яйцо вылупляется через 10 твоих ходов. Две фигуры одного уровня можно объединить.';
-  cards.chicken.setAttribute('aria-description',cards.chicken.title);
+  cards.svetogor.title='Заменяет короля. Может подойти к обычному королю вплотную. Может съесть свою фигуру и занять её клетку одним шагом.';
+  cards.dublded.title=pieceNotes.dublded;
   for (const card of [cards.dublded,cards.svetogor,cards.joker,cards.mezhnik,cards.grebzberger,cards.saw,cards.frichikha,cards.amazon]) card?.setAttribute('aria-description',card.title);
   addArmyButtons(squads);
   $('.budget-label').insertAdjacentHTML('afterbegin',gem);
   const delta=document.createElement('em');
   total.parentNode.before(delta);
   const meter = spring(v=>{
-
     track.lastElementChild.style.transform='scaleX('+Math.max(0,Math.min(1,v/model.limit))+')';
   },360,34);
+  const formatPrice=new Intl.NumberFormat('ru-RU').format;
   let warning;
   function showCost(proposal=null) {
     clearTimeout(warning);
     const n=proposal?.total ?? model.total;
-    const over=n>model.limit;
-    budget.classList.toggle('over',over);
+    budget.classList.toggle('over',!!proposal?.blocked);
     budget.classList.toggle('forecast',n!==model.total);
     const change=n-model.total;
-    delta.dataset.over=over?'+'+(n-model.limit):'';
-    delta.textContent=change ? (change>0?'+':'−')+Math.abs(change) : '';
-    track.setAttribute('aria-valuenow',Math.min(n,model.limit));
-    track.setAttribute('aria-valuetext',n+' из '+model.limit);
+    delta.textContent=change ? (change>0?'+':'−')+formatPrice(Math.abs(change)) : '';
+    track.setAttribute('aria-valuenow',n);
+    track.setAttribute('aria-valuetext',formatPrice(n)+' из '+model.limit);
     track.firstElementChild.style.transform='scaleX('+(change<0?model.total/model.limit:0)+')';
     if (meter.goal!==n) meter.aim(n);
-    total.textContent=String(n);
+    total.textContent=formatPrice(n);
   }
   meter.snap(model.total);
   const shake = spring(v=>budget.style.translate=Math.tanh(v)*(6)+'px 0',520,15);
@@ -431,23 +416,64 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
   info.className='slot-info';
   info.setAttribute('role','status');
   const focus=$('.slot-focus'),remove=$('.slot-remove'),lesson=$('.slot-lesson');
+  const help=document.createElement('button');
+  help.type='button';
+  help.className='slot-help';
+  help.textContent='?';
+  help.onclick=lesson.onclick=event=>{
+    const kind=model.cells[selected];
+    if (enabled && kind) openIsland(kind,event.currentTarget);
+  };
+  const notice=document.createElement('span');
+  notice.className='slot-warning';
+  $('.slot-heading').append(notice);
+
   remove.onclick=()=>{if(selected!==12 && model.cells[selected]) choosePiece(model.cells[selected])};
   const heading=$('#slot-group'), coordinate=$('.slot-coordinate');
   const reduced=motion.reduced;
 
   let enabled=false,selected=8,group=null,picked=false;
   const square=i=>'abcdefgh'[i%8]+(i<8?'2':'1');
+  // Keep hit targets stationary. Only the copy flies, and the new piece is
+  // already in place if navigation or another edit interrupts the flight.
+  let flight;
+  function flyToBoard(art,from,index) {
+    const piece=army[index].pieces[0];
+    const to=piece.getBoundingClientRect();
+    const copy=art.querySelector('img').cloneNode();
+    copy.className='army-flight';
+    Object.assign(copy.style,{width:to.width+'px',height:to.height+'px',left:to.x+'px',top:to.y+'px'});
+    root.append(copy);
+    const x=from.x+from.width/2-to.x-to.width/2;
+    const y=from.y+from.height/2-to.y-to.height/2;
+    const size=Math.min(from.width,from.height)/to.width;
+    const travel=copy.animate([
+      {transform:'translate('+x+'px,'+y+'px) scale('+size+')',opacity:.45},
+      {transform:'translate('+x*.65+'px,'+y*.34+'px) scale(1.32) rotate('+(x>0?-10:10)+'deg)',opacity:1,offset:.55},
+      {transform:'none',opacity:1}
+    ],{duration:300,easing:'cubic-bezier(.22,.64,.38,1)'});
+    const land=piece.animate([{opacity:0,scale:1},{opacity:0,scale:1,offset:.62},
+      {opacity:1,scale:1,offset:.63},{opacity:1,scale:1.18,offset:.78},{opacity:1,scale:1}],480);
+    travel.onfinish=()=>copy.remove();
+    land.onfinish=()=>{flight=null};
+    flight=()=>{travel.cancel();land.cancel();copy.remove();flight=null};
+  }
   function describe(kind=model.cells[selected],error='') {
+    const current=model.cells[selected];
+    picker.classList.toggle('empty-slot',!current);
+    notice.textContent=!current?error:'';
     const title=document.createElement('strong');
     title.textContent=kind?armyCatalog[kind].name:'Свободная клетка';
     const text=document.createElement('span');
-    text.textContent=error || (kind?pieceNotes[kind]:'');
+    text.textContent=error || shortNotes[kind] || pieceNotes[kind] || '';
     info.classList.toggle('error',!!error);
     info.replaceChildren(title,text);
+    if (current && !error) {
+      help.setAttribute('aria-label','На остров · '+armyCatalog[current].name);
+      info.append(help);
+    }
     if (error) return;
-    const current=model.cells[selected];
-    lesson.hidden=!current || classicArmy.includes(current);
-    lesson.dataset.kind=lesson.hidden?'':current;
+    lesson.hidden=!current;
     remove.hidden=!current || selected===12;
     remove.setAttribute('aria-label','Снять с '+square(selected));
     focus.querySelector('strong').textContent=square(selected)+' · '+(current?armyCatalog[current].name:'Пусто');
@@ -466,21 +492,17 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     const source={kind,from:remove?selected:null};
     const target=remove?null:selected;
     const result=model.preview(source,target);
-    const error=!result?armyCatalog[kind].name+' уже стоит на '+square(model.cells.indexOf(kind))+'. Допустим один.':
-      result.blocked?'Превышение на '+(result.total-model.limit)+'. Выбери дешевле.':'';
+    const error=!result?'Фигура не подходит для этой клетки.':
+      result.blocked?'Не хватает очков. Выбери фигуру дешевле.':'';
     return {source,target,result,error};
   }
   function renderPicker() {
     const next=armyGroup(selected);
     coordinate.textContent=square(selected);
-    for (const [i,b] of [...squads.children].entries()) {
-      const excess=model.templateCost(i)-model.limit;
-      b.classList.toggle('overspent',excess>0);
-      b.setAttribute('aria-label','Армия '+(i+1)+(excess>0?', превышение на '+excess:''));
-    }
     if (next!==group) {
       group=next;
       if (performing) clearGesture(performing);
+      picker.dataset.count=group.pieces.length;
       picker.classList.toggle('two-rows',group.pieces.length>3);
       picker.replaceChildren(...group.pieces.map((kind,i)=>{
         cards[kind].style.setProperty('--pick-lag',i*38+'ms');
@@ -491,11 +513,10 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     for (const kind of group.pieces) {
       const card=cards[kind],equipped=kind===model.cells[selected];
       const {error}=proposal(kind);
-      if (kind==='stone') {
-        const placed=model.cells.includes(kind);
-        card.classList.toggle('at-limit',placed);
-        card.setAttribute('aria-label',armyCatalog[kind].name+', стоимость '+armyCatalog[kind].cost+(placed?', установлен 1 из 1':''));
-      }
+      const copies=model.cells.filter((piece,i)=>piece===kind && i!==selected).length;
+      const price=formatPrice(piecePrice(kind,copies));
+      card.querySelector('.price').lastChild.textContent=price;
+      card.setAttribute('aria-label',armyCatalog[kind].name+', стоимость '+price);
       card.setAttribute('aria-pressed',String(equipped));
       card.setAttribute('aria-disabled',String(!!error));
       card.classList.toggle('equipped',equipped);
@@ -506,6 +527,7 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     showCost();
   }
   function refresh(animate=false) {
+    flight?.();
     paint(animate && !reduced.matches);
     army.forEach(({cell},i)=>{
       const kind=model.cells[i];
@@ -515,6 +537,7 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     });
     $('.save-error').hidden=model.saved;
     renderPicker();
+    onChange?.();
   }
   function selectCell(i) {
     if (!enabled) return;
@@ -528,7 +551,7 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     cell.tabIndex=0;
     cell.setAttribute('aria-pressed','true');
     renderPicker();
-    if (!reduced.matches) coordinate.animate([{scale:.85},{scale:1.07},{scale:1}],{duration:220});
+    if (!motion.phone.matches && !reduced.matches) coordinate.animate([{scale:.85},{scale:1.07},{scale:1}],{duration:220});
   }
   function choosePiece(kind) {
     if (!enabled || !group.pieces.includes(kind)) return;
@@ -545,7 +568,13 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     if (model.apply(source,target)) {
       if (target!==null) finishHint();
       else picked=true;
-      refresh(true);
+      // The description reappears on the first placement. Measure the card
+      // before the rows resize so the flight starts under the player's finger.
+      const art=!reduced.matches && target!==null
+        ? cards[kind].querySelector('.piece-art') : null;
+      const from=art?.getBoundingClientRect();
+      refresh(!art);
+      if (art) flyToBoard(art,from,target);
       if (!reduced.matches) {
         track.flash?.cancel();
         track.flash=track.animate([{scale:'1 1.55'},{scale:'1 1'}],{duration:340,easing:'ease-out'});
@@ -576,13 +605,14 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     // A card can slide under the stationary cursor when Play opens a saved army.
     let previewing=false;
     card.addEventListener('pointermove',e=>{
-      if (previewing || !enabled || e.pointerType!=='mouse' || e.buttons) return;
+      if (previewing || !enabled || motion.phone.matches || e.pointerType!=='mouse' || e.buttons) return;
       previewing=true;
       const {result,error}=proposal(kind);
       describe(kind,error);
       showCost(kind===model.cells[selected]?null:result);
     });
     card.addEventListener('pointerleave',()=>{
+      if (!previewing) return;
       previewing=false;
       if (enabled) {describe();showCost()}
     });
@@ -602,7 +632,7 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint}) {
     enable(active) {
       if (enabled===active) return;
       enabled=active;
-      if (!active) picked=false;
+      if (!active) {picked=false;flight?.()}
       clearTimeout(warning);
       for (const {cell} of army) {
         if (active) cell.setAttribute('role','button');

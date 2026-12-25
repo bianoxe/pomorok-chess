@@ -2,6 +2,7 @@
 
 // Independent channels share one frame and put themselves to sleep at rest.
 const motion = (() => {
+  const wide=matchMedia('(min-width:941px)');
   const phone=matchMedia('(max-width: 940px) and (orientation: portrait)');
   const system=matchMedia('(prefers-reduced-motion: reduce)');
   const desktop=matchMedia('(pointer: fine)');
@@ -151,5 +152,14 @@ const motion = (() => {
     phone.addEventListener('change',reset);
     sheet.addEventListener('close',reset);
   }
-  return {spring,hover,phone,sheetSwipe,reduced};
+  // Both the lesson canvas and the board sample the same jump in square units.
+  function sawPose(time,dx,dy) {
+    const t=Math.max(0,Math.min(1,time));
+    const progress=t*t*(3-2*t);
+    const arc=4*progress*(1-progress);
+    // Keep vertical jumps monotonic, including the approach to the far rank.
+    const height=!dx ? .13 : dy ? .25 : .34;
+    return {progress,lift:height*arc,scale:1+.075*arc,turn:Math.sign(dx||dy)*progress};
+  }
+  return {spring,hover,phone,wide,sheetSwipe,reduced,sawPose};
 })();

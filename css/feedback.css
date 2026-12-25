@@ -178,7 +178,7 @@
   #feedback .feedback-action[data-state=wait] svg {animation:none}
 }
 
-@media (max-width:940px) and (orientation:portrait) {
+@media (width < 941px) {
   #feedback {
     margin:auto auto 0;
     width:min(100%,520px);

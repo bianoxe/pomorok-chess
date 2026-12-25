@@ -26,6 +26,31 @@ function createSearch(rules, evaluation) {
       this.bounds = new Map();
     }
 
+    // Live opponents sometimes overlook a capture when a quiet move is legal.
+    // Self-captures by Svetogor and Mezhnik are not attacks on the opponent.
+    casualMove(pos, level, random, legal) {
+      const moves = legal ?? rules.legalMoves(pos);
+      if (!moves.length) return null;
+      let pool = moves.filter(m => m.captured && m.captured[0] !== pos.turn);
+      if (pool.length) {
+        if (random() >= .85) {
+          const quiet = moves.filter(m => !m.captured);
+          if (quiet.length) pool = quiet;
+        }
+        // Higher levels more often pick the most valuable target. No lookahead.
+        if (pool[0].captured && pool.length > 1 && random() < (level - 1) / 9) {
+          const best = Math.max(...pool.map(m => materialValue(m.captured)));
+          pool = pool.filter(m => materialValue(m.captured) === best);
+        }
+      } else {
+        if (random() >= .99) return null;
+        pool = moves.filter(m => !m.captured);
+        if (!pool.length) pool = moves;
+      }
+      const move = pool[Math.floor(random() * pool.length)];
+      return moveToUci(move.promo ? {...move, promo:'q'} : move);
+    }
+
     checkTime(always = false) {
       if ((always || (this.nodes & 31) === 0) && performance.now() >= this.deadline) throw EXPIRED;
     }

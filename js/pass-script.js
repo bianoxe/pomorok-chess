@@ -9,8 +9,14 @@ function lessonScript(rules) {
     if (uci && !move) throw Error('Неверный ход в уроке '+uci);
     return {pos,move,after:move?rules.makeMove(pos,move):pos,...options};
   }
-  const chapters=[],shots=[];
+  const chapters=[],shots=[],cuts=[];
   let length=0;
+  // The original narration keeps its timestamps when a demonstration is cut.
+  function skip(seconds) {
+    const start=length;
+    length=Math.round((length+seconds)*100)/100;
+    cuts.push({start,end:length});
+  }
   function chapter(name) {chapters.push({name,start:length})}
   function shot(seconds,caption,fen,uci,options={}) {
     // The library needs timings and titles only. Resolve moves once when
@@ -43,9 +49,9 @@ function lessonScript(rules) {
       let task;
       return {name:item.name,chapter:item.chapter,load:()=>task??=prepare(item)};
     });
-    return {chapters,shots,drills,length};
+    return {chapters,shots,drills,length,cuts};
   }
-  return {scene,chapter,shot,finish};
+  return {scene,chapter,shot,skip,finish};
 }
 
 function createPassScript(rules) {
@@ -120,32 +126,29 @@ function createPassScript(rules) {
 }
 
 const svetogorHints={
-  jump:'Светогору объявили шах. Сейчас он не может прыгнуть конём.',
   danger:'Эта клетка под боем. Светогора нужно беречь, как короля.',
-  guard:'Правого слона защищает ладья. Посмотри на слона слева.',
-  friend:'Это твоя пешка. Перепрыгни через неё ходом коня.',
-  direction:'Сделай один шаг в любую сторону или прыгни буквой «Г».',
+  guard:'Ладья бьёт по правой пешке. Попробуй съесть левую.',
+  direction:'Светогор ходит на одну клетку в любую сторону. Можно съесть даже свою фигуру.',
   step:'Под шахом Светогор может сделать только один шаг на безопасную клетку.',
-  close:'Шах есть! А теперь попробуй встать вплотную к королю.',
-  mate:'Это шах, но король может уйти. Прыгни поближе к нему.'
+  close:'Шах есть! Попробуй дать его, заняв место своего коня.',
+  mate:'Это шах, но король может уйти. Перекрой ему оба выхода.'
 };
 
 function createSvetogorScript(rules) {
   const {scene,chapter,shot,finish}=lessonScript(rules);
   const open='7k/8/8/8/3S4/8/8/8';
   const knight='7k/8/8/4n3/3S4/8/8/8';
-  const jump='7k/8/4b3/3P4/3S4/8/8/8';
-  const bishops='4r2k/8/2b1b3/8/3S4/8/8/8';
+  const pawn='7k/8/8/3P4/3S4/8/8/8';
+  const choice='4r2k/8/8/2P1P3/3S4/8/8/8';
   const check='3r3k/8/8/8/3S4/8/8/8';
-  const rook='k7/8/5p2/3r4/3S4/8/8/8';
-  const take=scene(rook,'d4d5');
+  const rook='k7/8/3r4/4P3/3S4/8/8/8';
+  const take=scene(rook,'d4e5');
   const reply=scene(take.after,'a8a7',{at:.25,path:true,royals:true});
-  const king='8/8/8/5k2/8/2S5/8/8';
-  const adjacent=scene(king,'c3e4');
-  const corner='7k/8/4S3/8/8/8/8/8';
-  const mate=scene(corner,'e6g7');
+  const king='8/8/8/5k2/3SN3/8/8/8';
+  const adjacent=scene(king,'d4e4');
+  const corner='7k/6N1/5S2/8/8/8/8/8';
+  const mate=scene(corner,'f6g7');
   const steps=['d5','e5','e4','e3','d3','c3','c4','c5'];
-  const jumps=['e6','f5','f3','e2','c2','b3','b5','c6'];
   const escapes=['c3','c4','c5','e3','e4','e5'];
 
   chapter('Вместо короля');
@@ -155,43 +158,38 @@ function createSvetogorScript(rules) {
   shot(3.1,'Шаг по диагонали. *Конь наш*!',knight,'d4e5',{at:1.1,path:true});
   shot(3.2,'А вот *рокировки* у Светогора нет.','k7/8/8/8/8/8/8/4S2R w K -',null,{bad:['e1','g1'],stop:'g1'});
 
-  chapter('Прыжок конём');
-  shot(4.15,'Когда шаха нет, Светогор может ещё и *прыгать конём*.',open,null,{aim:'d4',targets:jumps});
-  shot(3.7,'Как добраться до слона? Впереди *своя пешка*.',jump,null,{pair:['d5','e6']});
-  shot(4.4,'Прыгаем буквой «Г». *Две клетки вверх и одна вправо*!',jump,'d4e6',{at:1.72,horse:true,speed:.74});
-  shot(3.4,'Слона забрали. Пешка *осталась на месте*.',jump,'d4e6',{at:-2,aim:'d5'});
+  chapter('Съесть свою фигуру');
+  shot(3.75,'Впереди *своя пешка*. Как занять её клетку?',pawn,null,{pair:['d4','d5']});
+  shot(4.2,'Светогор может *съесть свою фигуру* и встать на её место.',pawn,'d4d5',{at:1.65,path:true});
+  shot(3.6,'Пешка исчезла. *Вернуть её уже нельзя*.',pawn,'d4d5',{at:-2,aim:'d5'});
 
   chapter('Безопасная клетка');
-  shot(3.3,'Теперь слонов два. *Какого можно взять*?',bishops,null,{pair:['c6','e6']});
-  shot(3.3,'Правого слона *защищает ладья*.',bishops,null,{threatLine:['e8','e6']});
-  shot(4.2,'Прыгать *под удар* нельзя. Светогор ведь у нас за короля!',bishops,null,{bad:['d4','e6'],stop:'e6',pin:['e8','e6']});
-  shot(3,'А слева безопасно. *Берём слона*!',bishops,'d4c6',{at:1.1,horse:true});
+  shot(3,'А какую из этих пешек *можно съесть*?',choice,null,{pair:['c5','e5']});
+  shot(4.55,'Справа бьёт ладья. На место этой пешки *вставать нельзя*.',choice,null,{bad:['d4','e5'],stop:'e5',pin:['e8','e5']});
+  shot(3.8,'А слева безопасно. *Съедаем левую пешку*.',choice,'d4c5',{at:1.1,path:true});
 
   chapter('Под шахом');
   shot(3.2,'Ладья напала на Светогора. *Шах*!',check,null,{check:['d8','d4']});
-  shot(3.5,'Пока Светогор под шахом, *прыгать нельзя*.',check,null,{bad:['d4','f5'],stop:'f5',check:['d8','d4']});
   shot(4.6,'Шаг вверх тоже не спасёт. Ладья *бьёт по всей вертикали*.',check,null,{bad:['d4','d5'],stop:'d5',check:['d8','d4']});
   shot(3.2,'Видишь, куда можно *шагнуть*?',check,null,{aim:'d4',targets:escapes,check:['d8','d4']});
   shot(3.1,'Шаг вправо. *Шаха больше нет*!',check,'d4e4',{at:.88,path:true,block:['d8','d4'],escape:true});
 
-  chapter('Когда вернётся прыжок?');
-  shot(3.85,'Снова шах! На этот раз ладья *совсем рядом*.',rook,null,{check:['d5','d4']});
-  shot(3.45,'Её никто не защищает. *Заберём ладью*!',rook,'d4d5',{at:1.46,path:true,block:['d5','d4'],escape:true});
+  chapter('Спасение за пешку');
+  shot(3.8,'Снова шах! А рядом с ладьёй *наша пешка*.',rook,null,{check:['d6','d4'],aim:'e5'});
+  shot(3.6,'Съедим её и *уйдём из-под шаха*.',rook,'d4e5',{at:.85,path:true,block:['d6','d4'],escape:true});
   shot(3.2,'Чёрные ходят *королём*.',take.after,'a8a7',{at:1,path:true,royals:true});
-  shot(3.3,'Шаха нет. Значит, *снова можно прыгать*!',reply.after,null,{pair:['d5','f6']});
-  shot(4,'Две клетки вправо, одна вверх. *Пешка наша*!',reply.after,'d5f6',{at:1.28,horse:true});
+  shot(3.6,'Теперь ладья рядом. *Забираем её*!',reply.after,'e5d6',{at:1.42,path:true});
 
   chapter('Рядом с королём');
   shot(3.6,'Могут ли два обычных короля *стоять рядом*?','8/8/8/5k2/3K4/8/8/8',null,{bad:['d4','e4'],stop:'e4',royals:true});
-  shot(3.7,'Нет. А Светогор *не боится обычного короля*!',king,null,{aim:'c3',royals:true,targets:['e4']});
-  shot(3.4,'Прыгнем *вплотную к королю*. Шах!',king,'c3e4',{at:1.25,horse:true,check:['e4','f5']});
+  shot(3.7,'Нет. А Светогор *не боится обычного короля*!',king,null,{aim:'d4',royals:true,targets:['e4']});
+  shot(3.95,'Съедаем своего коня. *Шах* вплотную к королю!',king,'d4e4',{at:1.25,path:true,check:['e4','f5']});
   shot(4.2,'Король не может взять Светогора. Ему придётся *отойти*.',adjacent.after,'f5g6',{at:2,path:true,block:['e4','f5'],escape:true});
-  shot(4.1,'Но если клетку защищает *ладья*, прыгать туда нельзя.','4r3/8/8/5k2/8/2S5/8/8',null,{bad:['c3','e4'],stop:'e4',pin:['e8','e4'],royals:true});
 
   chapter('Мат в углу');
-  shot(3.7,'А может Светогор *в одиночку* поставить мат?',corner,null,{aim:'e6',royals:true});
+  shot(3.7,'А можно поставить мат, *съев своего коня*?',corner,null,{aim:'f6',royals:true});
   shot(3.8,'Король в углу. У него есть *три соседние клетки*.',corner,null,{aim:'h8',steps:['g8','g7','h7'],royals:true});
-  shot(3.3,'Прыгнем на среднюю, *прямо к королю*!',corner,'e6g7',{at:1.42,horse:true,check:['g7','h8']});
+  shot(3.3,'Займём место коня, *прямо у короля*!',corner,'f6g7',{at:1.42,path:true,check:['g7','h8']});
   shot(4.1,'Светогор держит обе клетки для отступления. *Мат*!',mate.after,null,{mate:'svetogor'});
   shot(3.75,'Теперь твой ход! *Попробуй сыграть за Светогора*.',open,null,{aim:'d4',intro:true,end:true});
 
@@ -199,28 +197,69 @@ function createSvetogorScript(rules) {
     {name:'Шаг по диагонали',goal:'Забери чёрного коня одним шагом по диагонали.',
       fen:knight,chapter:0,answer:'d4e5',tip:'Нажми на коня справа вверху от Светогора.',
       action:'Шаг по диагонали!',success:'Конь твой! Светогор ходит и бьёт на соседних клетках, как король.'},
-    {name:'Перепрыгни пешку',goal:'Прыгни конём через свою пешку и забери слона.',
-      fen:jump,chapter:1,answer:'d4e6',horse:true,tip:'Отсчитай две клетки вверх и одну вправо.',
-      action:'Прыжок через пешку!',success:'Светогор забрал слона. Своя пешка осталась на месте.'},
-    {name:'Какого слона взять?',goal:'Один из слонов под защитой. Забери другого прыжком коня.',
-      fen:bishops,chapter:2,answer:'d4c6',horse:true,tip:'Нажми на слона слева вверху. До него ладья не достанет.',
-      action:'Забираем левого слона!',success:'Здесь безопасно. Ладья защищала только правого слона.'},
+    {name:'Вместо пешки',goal:'Съешь свою пешку и встань на её место.',
+      fen:pawn,chapter:1,answer:'d4d5',tip:'Нажми на белую пешку прямо над Светогором.',
+      action:'Съедаем пешку!',success:'Пешка исчезла. Теперь на её клетке стоит Светогор.'},
+    {name:'Какую пешку съесть?',goal:'Съешь свою пешку, не попадая под удар ладьи.',
+      fen:choice,chapter:2,answer:'d4c5',tip:'Нажми на левую пешку. До неё ладья не достанет.',
+      action:'Занимаем место левой пешки!',success:'Здесь безопасно. Ладья бьёт только по правой пешке.'},
     {name:'Уйди от шаха',goal:'Ладья даёт шах. Шагни на любую безопасную клетку.',
       fen:check,chapter:3,answer:'d4e4',kind:'escape',check:['d8','d4'],tip:'Шагни на одну клетку влево или вправо. Можно и по диагонали.',
-      action:'Уходим с линии ладьи!',success:'Светогор в безопасности. Под шахом он может шагать, но не прыгать.'},
-    {name:'Забери ладью',goal:'Ладья объявила шах. Избавься от шаха, забрав ладью.',
-      fen:rook,chapter:4,answer:'d4d5',check:['d5','d4'],reply,replyText:'Чёрный король шагнул вниз. Теперь твой ход.',
-      tip:'Шагни прямо на ладью. Её никто не защищает.',action:'Ладья взята. Шаха нет!',
-      next:{name:'Теперь прыгни',goal:'Теперь забери чёрную пешку прыжком коня.',
-        fen:reply.after,chapter:4,answer:'d5f6',horse:true,tip:'Две клетки вправо и одна вверх. Нажми на пешку.',
-        action:'Снова прыгаем!',success:'Стоило выйти из-под шаха, и на следующем ходу Светогор снова смог прыгнуть.'}},
-    {name:'Вплотную к королю',goal:'Прыгни вплотную к чёрному королю и объяви шах.',
-      fen:king,chapter:5,answer:'c3e4',horse:true,royals:true,kind:'check',tip:'Встань на клетку слева внизу от чёрного короля.',
-      action:'Прыжок с шахом!',success:'Светогор бьёт короля, а обычный король Светогора взять не может.'},
+      action:'Уходим с линии ладьи!',success:'Светогор в безопасности. Ладья больше не даёт шах.'},
+    {name:'Спасение за пешку',goal:'Уйди из-под шаха, съев свою пешку.',
+      fen:rook,chapter:4,answer:'d4e5',check:['d6','d4'],reply,replyText:'Чёрный король шагнул вниз. Теперь твой ход.',
+      tip:'Шагни на белую пешку справа вверху.',action:'Пешка съедена. Шаха нет!',
+      next:{name:'Забери ладью',goal:'Теперь забери чёрную ладью.',
+        fen:reply.after,chapter:4,answer:'e5d6',tip:'Ладья слева вверху. Её никто не защищает.',
+        action:'Ладья наша!',success:'Светогор отдал пешку за ладью и спасся от шаха.'}},
+    {name:'Вплотную к королю',goal:'Дай шах, съев своего коня.',
+      fen:king,chapter:5,answer:'d4e4',royals:true,kind:'check',tip:'Займи место белого коня справа от Светогора.',
+      action:'Шах вплотную!',success:'Светогор бьёт короля, а обычный король Светогора взять не может.'},
     {name:'Поставь мат',goal:'Поставь мат чёрному королю за один ход.',
-      fen:corner,chapter:6,answer:'e6g7',horse:true,royals:true,kind:'mate',tip:'Прыгни на две клетки вправо и одну вверх, вплотную к королю.',
-      action:'Прыжок! И сразу мат!',success:'Королю некуда отступить. Светогор поставил мат без помощи других фигур!'}
+      fen:corner,chapter:6,answer:'f6g7',royals:true,kind:'mate',tip:'Займи место коня по диагонали от чёрного короля.',
+      action:'Съедаем коня! Мат!',success:'Королю некуда отступить. Светогор поставил мат без помощи других фигур!'}
   ],(item,m,answer)=>item.kind==='escape' || m.to===answer.to);
+}
+
+// Keep the same Amazon on an otherwise empty board throughout the film.
+// Each landing becomes the starting position for the next demonstration.
+function createAmazonIntro(rules) {
+  const {scene,chapter,shot,finish}=lessonScript(rules);
+  const start={board:Array(64).fill(null),turn:'w',castling:'',ep:null,halfmove:0,fullmove:1};
+  start.board[rules.sqIndex('d4')]='wÆ';
+  const go=(pos,uci)=>({...scene(pos,uci).after,turn:'w'});
+  const right=go(start,'d4g4'),up=go(right,'g4d7'),jump=go(up,'d7e5');
+  function range(pos,kind) {
+    const from=pos.board.indexOf('wÆ');
+    const cells=rules.legalMoves(pos).filter(m=>{
+      const dx=Math.abs(m.to%8-from%8),dy=Math.abs((m.to>>3)-(from>>3));
+      return !kind || (kind==='straight' ? !dx || !dy : kind==='diagonal' ? dx===dy : dx*dy===2);
+    });
+    return {origin:from,range:cells.map(m=>m.to)};
+  }
+  const ring=pos=>({softRing:true,blind:[-8,-7,1,9,8,7,-1,-9].map(d=>pos.board.indexOf('wÆ')+d)});
+  chapter('Соседние клетки');
+  shot(2.2,'Знакомься, это *Амазонка*.',start,null,{aim:'d4',intro:true});
+  shot(4.5,'Она сочетает ходы *ферзя и коня*. Но есть одно важное отличие.',start,null,range(start));
+  shot(2.5,'Посмотри на *восемь клеток* вокруг неё.',start,null,ring(start));
+  shot(4.5,'На эти клетки Амазонка *не ходит*. И взять фигуру на них тоже не может.',start,null,{...ring(start),holdRange:true});
+  chapter('По прямой');
+  shot(4.4,'Зато по горизонтали и по вертикали она ходит *на две клетки и дальше*.',start,null,range(start,'straight'));
+  shot(2.6,'Например, пройдём на *три клетки вправо*.',start,'d4g4',{at:1.23,speed:.77,path:true});
+  chapter('По диагонали');
+  shot(4.3,'По диагонали действует то же правило. Начинаем *со второй клетки*.',right,null,range(right,'diagonal'));
+  shot(2.5,'Пройдём на три клетки *вверх и влево*.',right,'g4d7',{at:1.1,speed:.77,path:true});
+  shot(3.1,'Для таких ходов *весь путь* должен быть свободен.',up,null,{steps:['f5','e6']});
+  chapter('Прыжок коня');
+  shot(3.3,'А вот сюда по прямой или по диагонали не попасть.',up,null,{amazonGoal:'e5'});
+  shot(4.4,'Здесь поможет *прыжок коня*. Две клетки вниз и одна вправо.',up,'d7e5',{at:3.18,speed:.85,horse:true,cornerAt:1.78});
+  shot(3.3,'Так Амазонка может *перепрыгивать* через другие фигуры.',jump,null,range(jump,'knight'));
+  chapter('Все ходы');
+  shot(4.4,'А чтобы взять фигуру соперника, нужно закончить ход *на её клетке*.',jump,null,range(jump));
+  shot(5.5,'Вот *все ходы* Амазонки. Обрати внимание, соседние клетки по-прежнему недоступны.',jump,null,
+    {...range(jump),holdRange:true,...ring(jump),blindAt:1.8});
+  shot(1.4,'Теперь *попробуй сам*.',jump,null,{...range(jump),aim:'e5',holdRange:true,...ring(jump),end:true});
+  return finish([]);
 }
 
 const amazonHints={
@@ -324,231 +363,127 @@ function createAmazonScript(rules) {
   ],(item,m,answer)=>item.kind==='escape' ? rules.rowOf(m.to)===rules.rowOf(answer.to) : m.to===answer.to);
 }
 
-const prezidenHints={
-  n:'На значке конь. Прыгни буквой «Г».',
-  r:'На значке ладья. Иди по прямой.',
-  b:'На значке слон. Иди по диагонали.',
-  blocked:'Путь закрыт. Ладья не прыгает.',
-  friend:'На этой клетке своя фигура. Выбери другую клетку.',
-  check:'Прыгни на одну линию с королём.'
-};
-
-function createPrezidenScript(rules) {
-  const {scene,chapter,shot,finish}=lessonScript(rules);
-  const open='7k/p4p2/8/8/3X4/8/8/K7';
-  const jump=scene(open,'d4f5');
-  const rook=scene(jump.after,'a7a6').after;
-  const take=scene(rook,'f5f7');
-  const bishop=scene(take.after,'a6a5').after;
-  const circle=scene(bishop,'f7d5');
-  const leap='7k/8/4n3/3P4/3X4/8/8/K7';
-  const blocked='7k/3r4/8/3P4/3Y2n1/8/8/K7';
-  const pair='7k/p7/6n1/8/5X2/1Y6/8/K7';
-  const left=scene(pair,'b3b5');
-  const right=scene(left.after,'a7a6').after;
-  const line='5k2/8/8/8/3X4/8/8/K7';
-  const check=scene(line,'d4f5');
-  const combo='3k4/8/8/5Yp1/8/8/8/1K6';
-  const first=scene(combo,'f5g5');
-  const reply=scene(first.after,'d8c8',{at:.28,path:true,block:['g5','d8'],escape:true});
-
-  chapter('Сначала конь');
-  shot(3,'Знакомься, это *Президень*!',open,null,{intro:true,aim:'d4'});
-  shot(4.25,'После каждого своего хода он *меняет способ движения*.',open,null,{aim:'d4'});
-  shot(3.5,'Посмотри на значок в центре. Сначала там *конь*.',open,null,{aim:'d4',targets:['b3','b5','c6','e6','f5','f3','e2','c2']});
-  shot(4.65,'Прыгнем буквой «Г». *Две клетки вправо и одну вверх*.',open,'d4f5',{at:1.6,horse:true});
-  shot(3.15,'Видишь? На значке уже *ладья*!',jump.after,null,{aim:'f5'});
-
-  chapter('Затем ладья');
-  shot(4.3,'Чёрные двинули пешку. Наш значок *остался прежним*.',jump.after,'a7a6',{at:.6,path:true,aim:'f5'});
-  shot(4.65,'Теперь ходим *по прямой*. Вверх, вниз, вправо или влево.',rook,null,{aim:'f5',diagonals:['f7','f1','h5','a5']});
-  shot(2.9,'Ещё раз прыгнуть конём *не получится*.',rook,null,{bad:['f5','d4'],stop:'d4'});
-  shot(3,'Пройдём *вверх* и заберём пешку.',rook,'f5f7',{at:1.05,path:true});
-  shot(4.2,'После взятия значок тоже меняется. Теперь там *слон*.',take.after,null,{aim:'f7'});
-
-  chapter('Теперь слон');
-  shot(2.65,'Чёрные снова ходят *пешкой*.',take.after,'a6a5',{at:.75,path:true,aim:'f7'});
-  shot(3,'Слон ходит и бьёт *по диагонали*.',bishop,null,{aim:'f7',diagonals:['e8','g8','h5','a2']});
-  shot(3,'Отойдём на *две клетки влево вниз*.',bishop,'f7d5',{at:1.25,path:true});
-  shot(4.15,'Круг замкнулся! *Конь, ладья, слон* и снова *конь*.',circle.after,null,{aim:'d5',targets:['b4','b6','c7','e7','f6','f4','e3','c3']});
-
-  chapter('Кто перепрыгнет?');
-  shot(3.65,'На пути своя пешка. *Коню она не мешает*.',leap,null,{aim:'d4',pair:['d5','e6']});
-  shot(2.8,'Перепрыгнем пешку и *заберём коня*!',leap,'d4e6',{at:1.1,horse:true});
-  shot(4.05,'А если на значке *ладья*? Достанем чёрную ладью?',blocked,null,{pair:['d4','d7']});
-  shot(4.75,'Пешка мешает! *Ладья и слон* не перепрыгивают через фигуры.',blocked,null,{bad:['d4','d7'],stop:'d5'});
-  shot(3.7,'Зато справа путь свободен. *Забираем коня*!',blocked,'d4g4',{at:1.55,path:true});
-
-  chapter('У каждого свой значок');
-  shot(4.05,'Здесь два Президеня. Слева *ладья*, справа *конь*.',pair,null,{steps:['b3','f4']});
-  shot(3.25,'Продвинем левого *на две клетки вверх*.',pair,'b3b5',{at:1.12,path:true});
-  shot(3.8,'У него появился *слон*. А справа по-прежнему *конь*.',left.after,null,{steps:['b5','f4']});
-  shot(2.6,'Чёрные отвечают *пешкой*.',left.after,'a7a6',{at:.7,path:true});
-  shot(3.3,'Прыгнем правым Президенем и *заберём коня*!',right,'f4g6',{at:1.2,horse:true});
-
-  chapter('Шах после прыжка');
-  shot(3.3,'Можно ли дать шах *за один прыжок*?',line,null,{pair:['d4','f8'],royals:true});
-  shot(3.55,'После прыжка появится *ладья*. Куда ей встать?',line,null,{aim:'d4',targets:['f3','f5'],royals:true});
-  shot(3.2,'Прыгнем прямо *под короля*. Шах!',line,'d4f5',{at:1.3,horse:true,check:['f5','f8']});
-  shot(3.9,'Прыгнули конём, а шах дали *по прямой*, как ладья!',check.after,null,{check:['f5','f8']});
-
-  chapter('Два шаха подряд');
-  shot(3.25,'Теперь на значке ладья. *Как дать шах*?',combo,null,{aim:'f5',royals:true});
-  shot(4.55,'Берём пешку по прямой. *Слон даёт шах по диагонали*!',combo,'f5g5',{at:.75,path:true,check:['g5','d8']});
-  shot(3.3,'Король отошёл. *Дадим ещё один шах*?',first.after,'d8c8',{at:.55,path:true,block:['g5','d8'],escape:true});
-  shot(3.55,'Идём по диагонали. На значке снова *конь*!',reply.after,'g5e7',{at:.95,path:true,check:['e7','c8']});
-  shot(4.15,'И он сразу бьёт короля буквой «Г». *Снова шах*!',scene(reply.after,'g5e7').after,null,{check:['e7','c8']});
-  shot(3.8,'Теперь твой ход! *Попробуй сыграть за Президеня*.',open,null,{intro:true,aim:'d4',end:true});
-
-  return finish([
-    {name:'Сначала конь',goal:'Прыгни конём на две клетки вправо и одну вверх.',
-      fen:open,answer:'d4f5',chapter:0,tip:'Отсчитай две клетки вправо и одну вверх.',
-      action:'Прыжок буквой «Г»!',success:'На значке появилась ладья!'},
-    {name:'Затем ладья',goal:'Пройди прямо вверх и забери чёрную пешку.',
-      fen:rook,answer:'f5f7',chapter:1,tip:'Нажми на пешку над Президенем.',
-      action:'Забираем пешку!',success:'Теперь Президень ходит как слон.'},
-    {name:'Теперь слон',goal:'Пройди две клетки по диагонали влево вниз.',
-      fen:bishop,answer:'f7d5',chapter:2,tip:'Отсчитай две клетки по диагонали влево вниз.',
-      action:'Идём по диагонали!',success:'Круг замкнулся! Снова конь.'},
-    {name:'Выбери цель',goal:'Кого достанет ладья? Забери эту фигуру.',
-      fen:blocked,answer:'d4g4',chapter:3,tip:'Пешка закрывает ладью. Забери коня справа.',
-      action:'Забираем коня!',success:'Конь взят! Дальше ходим слоном.'},
-    {name:'Два Президеня',goal:'Забери коня правым Президенем.',
-      fen:right,answer:'f4g6',chapter:4,tip:'Прыгни на две клетки вверх и одну вправо.',
-      action:'Прыгаем и берём коня!',success:'Справа ладья, а слева всё ещё слон.'},
-    {name:'Прыгни с шахом',goal:'Прыгни конём так, чтобы сразу дать шах ладьёй.',
-      fen:line,answer:'d4f5',chapter:5,kind:'check',royals:true,tip:'Выбери одну из двух клеток под чёрным королём.',
-      action:'Шах по прямой!',success:'Прыгнул конём, дал шах ладьёй!'},
-    {name:'Два шаха подряд',goal:'Забери пешку и дай шах по диагонали.',
-      fen:combo,answer:'f5g5',chapter:6,kind:'both',royals:true,tip:'Забери пешку справа. На значке появится слон.',
-      action:'Шах по диагонали!',reply,replyText:'Король отступил влево. Снова твой ход.',
-      next:{name:'Ещё один шах',goal:'Пойди слоном так, чтобы дать шах конём.',
-        fen:reply.after,answer:'g5e7',chapter:6,kind:'check',royals:true,tip:'Иди на две клетки по диагонали влево вверх.',
-        action:'И снова шах!',success:'Два шаха подряд!'}}
-  ],(item,m,answer,pos)=>item.kind==='check'?rules.inCheck(rules.makeMove(pos,m)):m.to===answer.to);
-}
-
 const sawHints={
-  passed:'Ты проехал сквозь коня. Можно было и встать на его место!',
-  direction:'Дальше одного шага можно только по диагонали.',
-  edge:'За левой пешкой доска заканчивается.',
-  blocked:'На пути две фигуры. Остановись перед второй.',
-  occupied:'Издалека нужно пройти насквозь. Выбери пустую клетку за фигурой.',
-  ally:'На свою пешку вставать нельзя. Выбери пустую клетку за ней.',
-  missed:'Так ты не поставишь шах. Остановись ближе к коню.'
+  direction:'Прыгай по прямой или по диагонали.',
+  near:'Слишком близко! Пила прыгает через соседнюю клетку.',
+  armor:'Броня держит удар по диагонали. Бей по прямой.',
+  range:'Слишком далеко! Пила ходит ровно на две клетки.',
+  ally:'Свою фигуру можно перепрыгнуть, но занять её место нельзя.',
+  missed:'Пешку забрать можно, но нам нужен шах. Бери коня!'
 };
-
 function createSawScript(rules) {
   const {scene,chapter,shot,finish}=lessonScript(rules);
-  const open='1k6/8/8/8/3П4/8/8/1K6';
-  const step='1k6/8/8/8/3Пp3/8/8/1K6';
-  const near='1k6/8/8/4n3/3П4/8/8/1K6';
-  const far='1k6/8/5n2/8/3П4/8/8/1K6';
-  const ally='7k/8/8/8/4P3/8/6П1/1K6';
-  const two='1k6/8/5r2/8/3n4/8/1П6/1K6';
-  const tight='1k6/8/8/4r3/3n4/8/1П6/1K6';
-  const edge='2k5/p7/5p2/8/3П4/8/8/1K6';
-  const side='2k5/p7/1П6/8/8/8/8/1K6';
-  const close='8/8/8/8/3П1k2/8/8/1K2R3';
-  const line='r7/2k5/8/8/8/8/1П6/7K';
-  const threat=['e5','c7','b8'];
-  const check=scene(line,'b2e5');
-  const block=scene(check.after,'a8b8');
-  const combo='8/2k5/8/8/3n4/6r1/1П6/7K';
-  const cut=scene(combo,'b2e5');
-  const reply=scene(cut.after,'c7b8',{at:.65,path:true,block:threat,escape:true,royals:true});
+  const open='1k6/8/8/8/3П4/8/8/1K6',step='1k6/8/8/8/3П1p2/8/8/1K6';
+  const knight='k7/8/5n2/8/3П4/8/8/1K6',launch='7k/8/8/8/8/8/1P6/1П2K3';
+  const fork='7k/8/8/8/3Пpr2/8/8/1K6',armor='7k/8/1р6/8/1р1П4/8/8/1K6';
+  const back='k7/8/8/8/1K6/5П2/4p3/3r4',check='8/8/5П2/8/8/2p5/1k6/7K';
+  const combo='8/8/1p3k2/8/1ПPn1r2/8/8/1K6';
+  const cut=scene(combo,'b4d4');
+  const reply=scene(cut.after,'f6e7',{at:.4,path:true,block:['d4','f6'],escape:true,royals:true});
 
-  chapter('Один шаг');
+  chapter('Две клетки');
   shot(3,'Знакомься, это *Пила*!',open,null,{aim:'d4',intro:true});
-  shot(3.4,'Вблизи она ходит и бьёт *как король*.',open,null,{aim:'d4',targets:['d5','e5','e4','e3','d3','c3','c4','c5']});
-  shot(3.95,'Пешка справа. *Шаг на её место* и пешка наша!',step,'d4e4',{at:1.1,path:true});
-  shot(3,'По прямой дальше одной клетки *нельзя*.',open,null,{bad:['d4','d6'],stop:'d6'});
-  shot(3.35,'Зато по диагонали можно *из угла в угол*!','1k6/8/8/8/8/8/8/ПK6','a1h8',{at:1.17,path:true,speed:.65});
-
-  chapter('Два способа взять');
-  shot(5.05,'Конь рядом по диагонали. Как его забрать? Есть *два способа*!',near,null,{pair:['d4','e5']});
-  shot(3.65,'Первый ты уже знаешь. *Встанем на место коня*.',near,'d4e5',{at:1.35,path:true});
-  shot(3.6,'Вернём коня. Теперь выберем *клетку за ним*.',near,null,{reset:'d4',from:'d4',targets:['f6']});
-  shot(3.9,'Пила проходит *сквозь коня* и снимает его с доски!',near,'d4f6',{at:.72,path:true,speed:.58});
-  shot(3.85,'Можно остановиться и дальше. *Коня всё равно заберём*!',near,'d4h8',{at:1.55,reset:'d4',path:true,targets:['f6','g7','h8']});
-
-  chapter('Взятие издалека');
-  shot(4.1,'Отодвинем коня. Теперь между нами *пустая клетка*.',far,null,{aim:'e5',pair:['d4','f6']});
-  shot(3.2,'Издалека встать на место коня *уже нельзя*.',far,null,{bad:['d4','f6'],stop:'f6'});
-  shot(3.65,'Посмотри *за коня*. Там две свободные клетки.',far,null,{from:'d4',aim:'f6',targets:['g7','h8']});
-  shot(3.8,'Выбираем первую. *Проезжаем насквозь*!',far,'d4g7',{at:1,path:true,speed:.55});
-
-  chapter('Своя пешка');
-  shot(3.3,'А если на пути *своя пешка*?',ally,null,{pair:['g2','e4']});
-  shot(2.8,'Встать на неё *нельзя*.',ally,null,{bad:['g2','e4'],stop:'e4'});
-  shot(3.15,'Зато можно выбрать *любую клетку за ней*.',ally,null,{from:'g2',targets:['d5','c6','b7','a8']});
-  shot(3.8,'Проехали! Своя пешка *осталась на месте*.',ally,'g2c6',{at:.78,path:true,speed:.56});
-
-  chapter('Между фигурами');
-  shot(4.15,'Конь и ладья на одной диагонали. Можно взять *обоих*?',two,null,{pair:['d4','f6']});
-  shot(3.6,'Нет! За ход проходим *сквозь одну фигуру*.',two,null,{bad:['b2','g7'],stop:'f6'});
-  shot(3.3,'Но между ними есть *ровно одна клетка*.',two,null,{from:'b2',targets:['e5']});
-  shot(3.65,'Забираем коня и *останавливаемся перед ладьёй*.',two,'b2e5',{at:.75,path:true,speed:.65});
-  shot(3.6,'Сдвинем ладью. Теперь за конём *нет места*.',tight,null,{pair:['d4','e5'],bad:['b2','f6'],stop:'e5',at:.65});
-
-  chapter('У края доски');
-  shot(3.2,'Две пешки. *Какую можно забрать*?',edge,null,{pair:['a7','f6']});
-  shot(4.25,'За левой пешкой *доска заканчивается*. Проехать некуда.',edge,null,{bad:['d4','a7'],stop:'a7',edge:true});
-  shot(3.35,'За правой есть место. *Забираем её*!',edge,'d4g7',{at:1.15,path:true,targets:['g7','h8']});
-  shot(3.4,'А если подойти к левой пешке *вплотную*?',side,null,{pair:['b6','a7']});
-  shot(3.6,'Тогда хватит *одного шага*. Даже на краю!',side,'b6a7',{at:1.2,path:true});
-
-  chapter('Два вида шаха');
-  shot(4.25,'Начнём вблизи. Ладья *защищает эти три клетки*.',close,null,{aim:'e1',targets:['e3','e4','e5'],royals:true});
-  shot(3.95,'Шагнём под её защиту. *Шах с соседней клетки*!',close,'d4e4',{at:1.05,path:true,check:['e4','f4']});
-  shot(3.8,'А теперь дадим шах *издалека*, по диагонали.',line,'b2e5',{at:1.25,path:true,check:threat});
-  shot(4.7,'Видишь *пустую клетку за королём*? Туда могла бы проехать Пила.',check.after,null,{check:threat});
-  shot(3.4,'Чёрные закрывают эту клетку *ладьёй*.',check.after,'a8b8',{at:1.05,path:true,block:threat});
-  shot(3.55,'Пиле негде остановиться. *Шаха больше нет*!',block.after,null,{safe:['c7','b8']});
-
-  chapter('Двойной удар');
-  shot(3.6,'Попробуем забрать *коня и ладью* за два хода.',combo,null,{pair:['d4','g3'],royals:true});
-  shot(3.55,'Сразу за конём пересекаются *две диагонали*.',combo,null,{aim:'e5',diagonals:['b8','h2'],royals:true});
-  shot(3.9,'Проходим сквозь коня. *Шах*!',combo,'b2e5',{at:.76,speed:.62,path:true,check:threat});
-  shot(3.6,'А на другой диагонали под ударом *ладья*.',cut.after,null,{check:threat,from:'e5',targets:['h2'],aim:'g3'});
-  shot(3.3,'Король уходит *на край доски*.',cut.after,'c7b8',{at:1.08,path:true,block:threat,escape:true});
-  shot(3.65,'Выбираем клетку за ладьёй. *Ладья наша*!',reply.after,'e5h2',{at:1.2,path:true,speed:.72,royals:true});
+  shot(5,'Пила прыгает *ровно на две клетки* в любую сторону.',open,null,{aim:'d4',targets:['d6','f6','f4','f2','d2','b2','b4','b6']});
+  shot(3.95,'Две клетки *вправо*, и пешка наша!',step,'d4f4',{at:1.1,path:true});
+  chapter('По диагонали');
+  shot(3,'На *одну клетку* прыгнуть нельзя.',open,null,{bad:['d4','e5'],stop:'e5',at:.7});
+  shot(3,'И на *три клетки* тоже нельзя.',open,null,{bad:['d4','d7'],stop:'d7',at:.7});
+  shot(3.8,'А вот *две по диагонали*. Забираем коня!',knight,'d4f6',{at:1.25,path:true});
+  chapter('Через свою пешку');
+  shot(3.5,'Своя пешка мешает выйти вперёд?',launch,null,{aim:'b1',pair:['b2','b3']});
+  shot(4,'*Перепрыгни* её! Пешка останется на месте.',launch,'b1b3',{at:.55,path:true});
+  chapter('Через чужую пешку');
+  shot(4.25,'Рядом *пешка*. За ней стоит *ладья*.',fork,null,{aim:'d4',targets:['f4']});
+  shot(3.6,'Пешка *слишком близко*. Её взять нельзя.',fork,null,{bad:['d4','e4'],stop:'e4',at:.6});
+  shot(4.6,'Прыгаем через пешку и берём *только ладью*.',fork,'d4f4',{at:.95,path:true});
+  chapter('Против брони');
+  shot(4.65,'Пешка-рыцарь защищена *от удара по диагонали*.',armor,null,{bad:['d4','b6'],stop:'b6',at:.85});
+  shot(3.35,'А вот эту берём *по прямой*. Броня не спасёт!',armor,'d4b4',{at:.8,path:true});
+  chapter('Прыжок назад');
+  shot(3.3,'За спиной у Пилы притаилась *ладья*.',back,null,{aim:'f3',targets:['d1']});
+  shot(3.4,'Прыгаем *назад по диагонали* и берём ладью!',back,'f3d1',{at:.6,path:true});
+  chapter('Шах через пешку');
+  shot(4.55,'У короля есть прикрытие. А что, если встать *рядом с пешкой*?',check,null,{royals:true,aim:'f6',targets:['d4']});
+  shot(4.95,'*Шах*! Пила перепрыгнет пешку. От такого шаха не закрыться.',check,'f6d4',{at:.25,path:true,royals:true,check:['d4','b2']});
+  chapter('Вилка');
+  shot(5.2,'Прыгаем через свою пешку, *берём коня с шахом* и нападаем на ладью.',combo,'b4d4',{at:.65,path:true,royals:true,check:['d4','f6']});
+  shot(3,'Король *уходит* из-под удара.',cut.after,'f6e7',{at:.4,path:true,block:['d4','f6'],escape:true,royals:true});
+  shot(3.3,'Теперь прыжок вправо, и *ладья наша*!',reply.after,'d4f4',{at:.8,path:true,royals:true});
   shot(3.45,'Теперь твой ход! *Попробуй сыграть за Пилу*.',open,null,{aim:'d4',intro:true,end:true});
 
   return finish([
-    {name:'Шаг вправо',chapter:0,fen:step,answer:'d4e4',
-      goal:'Забери пешку справа от Пилы. Сделай один шаг.',tip:'Нажми на соседнюю пешку справа.',
-      action:'Один шаг вправо!',success:'Пила заняла место пешки. Вблизи она бьёт как король.'},
-    {name:'Выбери способ',chapter:1,fen:near,answer:'d4e5',kind:'capture',passSuccess:sawHints.passed,
-      goal:'Забери коня шагом или пройди сквозь него.',tip:'Нажми на коня или на любую клетку за ним по диагонали.',
-      action:'Конь твой!',success:'Ты занял место коня. Можно было и проехать сквозь него!'},
-    {name:'Пройди сквозь коня',chapter:2,fen:far,answer:'d4g7',kind:'capture',
-      goal:'Конь уже далеко. Забери его на проходе.',tip:'Нажми на одну из двух пустых клеток за конём.',
-      action:'Проходим сквозь коня!',success:'За конём было две клетки. Обе подходят!'},
-    {name:'Сохрани пешку',chapter:3,fen:ally,answer:'g2c6',kind:'friend',
-      goal:'Пройди по диагонали сквозь белую пешку.',tip:'Выбери любую пустую клетку левее и выше своей пешки.',
-      action:'Пешку проехали!',success:'Своя пешка цела. Пила может пройти сквозь союзника.'},
-    {name:'Между конём и ладьёй',chapter:4,fen:two,answer:'b2e5',
-      goal:'Забери коня и остановись перед ладьёй.',tip:'Нажми на единственную пустую клетку между конём и ладьёй.',
-      action:'Останавливаемся за конём!',success:'Конь снят. Чтобы забрать ладью, понадобится ещё один ход.'},
-    {name:'Выбери пешку',chapter:5,fen:edge,answer:'d4g7',kind:'capture',
-      goal:'Забери пешку, за которой Пиле хватит места.',tip:'Выбери любую из двух клеток за правой пешкой.',
-      action:'Правая пешка наша!',success:'За правой пешкой нашлось место для Пилы.'},
-    {name:'Шах под защитой',chapter:6,fen:close,answer:'d4e4',kind:'check',royals:true,
-      goal:'Подойди вплотную к королю и дай шах под защитой белой ладьи.',tip:'Шагни вправо, вправо вверх или вправо вниз.',
-      action:'Шах вблизи!',success:'Шах! Король не может взять Пилу из-за ладьи.'},
-    {name:'Забери коня с шахом',chapter:7,fen:combo,answer:'b2e5',kind:'both',royals:true,
-      goal:'Забери коня и одновременно дай шах чёрному королю.',tip:'Нажми на первую клетку за конём. Там пересекаются две диагонали.',
-      action:'Конь взят. Шах!',reply,replyText:'Король ушёл на край доски. Теперь посмотри на ладью.',
-      next:{name:'Забери ладью',chapter:7,fen:reply.after,answer:'e5h2',royals:true,
-        goal:'Заверши двойной удар. Пройди сквозь чёрную ладью.',tip:'Выбери пустую клетку справа внизу за ладьёй.',
-        action:'Забираем ладью!',success:'Две диагонали, два взятия!'}}
-  ],(item,m,answer,pos)=>{
-    if(item.kind==='capture') return rules.capturedSquare(pos,m)===rules.capturedSquare(pos,answer);
-    if(item.kind==='friend') return m.cross===answer.cross;
-    if(item.kind==='check') return rules.inCheck(rules.makeMove(pos,m));
-    return m.to===answer.to;
-  });
+    {name:'Две клетки',chapter:0,fen:step,answer:'d4f4',
+      goal:'Забери пешку справа от Пилы.',tip:'Нажми на пешку в двух клетках справа.',
+      action:'Две клетки вправо!',success:'Пила заняла место пешки.'},
+    {name:'По диагонали',chapter:1,fen:knight,answer:'d4f6',
+      goal:'Забери коня за один ход.',tip:'Прыгни на две клетки по диагонали вверх и вправо.',
+      action:'По диагонали!',success:'Конь наш! По диагонали тоже ровно две клетки.'},
+    {name:'Выход из-за пешки',chapter:2,fen:launch,answer:'b1b3',
+      goal:'Выведи Пилу вперёд через свою пешку.',tip:'Нажми на клетку сразу за белой пешкой.',
+      action:'Прыжок через свою пешку!',success:'Пила вышла вперёд, а пешка на месте.'},
+    {name:'Через чужую пешку',chapter:3,fen:fork,answer:'d4f4',
+      goal:'Забери ладью, оставив пешку на доске.',tip:'Перепрыгни чёрную пешку. Нажми сразу на ладью.',
+      action:'Прыгаем через пешку!',success:'Ладья наша! Пешка осталась на месте.'},
+    {name:'Удар по прямой',chapter:4,fen:armor,answer:'d4b4',
+      goal:'Какую пешку-рыцаря можно забрать?',tip:'Бей по прямой на две клетки влево.',
+      action:'Удар влево!',success:'От удара по прямой броня не защищает.'},
+    {name:'Прыжок назад',chapter:5,fen:back,answer:'f3d1',
+      goal:'Достань ладью позади Пилы.',tip:'Прыгни через пешку вниз и влево по диагонали.',
+      action:'Прыжок назад!',success:'Пила бьёт назад так же, как вперёд.'},
+    {name:'Шах через пешку',chapter:6,fen:check,answer:'f6d4',kind:'check',royals:true,
+      goal:'Поставь шах через чёрную пешку.',tip:'Прыгни на две клетки вниз и влево. Король окажется на той же диагонали.',
+      action:'Шах через пешку!',success:'Пешка не прикроет короля от прыжка.'},
+    {name:'Вилка',chapter:7,fen:combo,answer:'b4d4',kind:'both',royals:true,
+      goal:'Забери коня с шахом и напади на ладью.',tip:'Перепрыгни свою пешку и встань на место коня.',
+      action:'Конь наш! Шах!',reply,replyText:'Король ушёл. Что теперь под ударом?',
+      next:{name:'Забери ладью',chapter:7,fen:reply.after,answer:'d4f4',royals:true,
+        goal:'Заверши вилку. Забери ладью.',tip:'Ладья на две клетки правее Пилы.',
+        action:'Берём ладью!',success:'За два хода ты забрал коня и ладью!'}}
+  ],(item,m,answer)=>m.to===answer.to);
+}
+
+// One continuous demonstration. Only the target enters the empty board.
+function createTorpedoIntro(rules) {
+  const {scene,chapter,shot,finish}=lessonScript(rules);
+  const start={board:Array(64).fill(null),turn:'w',castling:'',ep:null,halfmove:0,fullmove:1};
+  start.board[rules.sqIndex('d2')]='wT';
+  const trap={...start,board:start.board.slice()};
+  const queen=rules.sqIndex('e6');
+  trap.board[queen]='bQ';
+  const stunned=scene(trap,'d2d5').after;
+  // The opponent moves elsewhere. The queen still cannot defend for one ply.
+  const take={...stunned,turn:'w',stun:{[queen]:stunned.stun[queen]-1}};
+  const last={...scene(take,'d5e6').after,turn:'w'};
+  const promoted=scene(last,'e6e8q').after;
+  const steps=pos=>[...new Set(rules.legalMoves(pos).filter(m=>!m.captured).map(m=>m.to))];
+  const first=steps(start),later=steps(last);
+  chapter('Первый ход');
+  shot(2.5,'Знакомься, это *пешка-торпеда*.',start,null,{aim:'d2',intro:true});
+  shot(2.2,'В первый ход у неё есть выбор.',start,null,{advance:first});
+  shot(3.8,'Можно пройти вперёд на *одну, две или даже три клетки*.',start,null,{advance:first,countAt:[1.34,1.94,2.82]});
+  shot(3.9,'Путь должен быть свободен. *Перепрыгивать через фигуры нельзя*.',start,null,{steps:first});
+
+  chapter('Оглушение');
+  shot(3.7,'А теперь посмотри на *чёрного ферзя*. Как его поймать?',trap,null,{aim:'e6'});
+  shot(3.1,'Пройдём на *три клетки* и остановимся рядом с ним.',trap,'d2d5',{at:1.24,speed:.83,path:true});
+  shot(4.2,'Видишь звёздочки над ферзём? Он *оглушён и пропускает ход*.',stunned,null,{area:'d5'});
+  shot(5.1,'Первым ходом по прямой торпеда оглушает врагов *на всех восьми соседних клетках*.',stunned,null,{area:'d5',stunWave:2.35});
+  shot(2.6,'Даже если пройти всего *одну клетку*.',stunned,null,{area:'d5'});
+  shot(4.2,'Сопернику придётся сходить другой фигурой. А что сделаем мы?',stunned,null,{aim:'e6'});
+
+  chapter('Взятие');
+  shot(4.6,'Прямо торпеда только ходит. А бьёт на *одну клетку по диагонали вперёд*.',take,null,
+    {advance:steps(take),captureAt:1.92,capture:['d5','e6']});
+  shot(1.5,'Забираем *ферзя*!',take,'d5e6',{at:.36,path:true});
+  shot(4.7,'Запомни, если первым ходом взять фигуру, *оглушение не сработает*.',last,null,{aim:'e6'});
+
+  chapter('После первого хода');
+  shot(6,'После первого хода торпеда идёт вперёд *на одну или две клетки*. Оглушать она больше не может.',last,null,
+    {advance:later,countAt:[2.52,3.36]});
+  chapter('Превращение');
+  shot(4.9,'На последней линии торпеда превращается в другую фигуру. Выберем *ферзя*!',last,'e6e8q',{at:2.84,speed:.81,path:true});
+  shot(1.4,'Теперь *попробуй сам*.',promoted,null,{aim:'e8',end:true});
+  return finish([]);
 }
 
 function createTorpedoScript(rules) {
@@ -714,10 +649,60 @@ function createPedestrianScript(rules) {
   });
 }
 
+// Two mobile demonstrations. The first isolates the copying rule, then
+// the second asks the player to compare two captures in the same position.
+function createJokerIntro(rules) {
+  const {scene,chapter,shot,finish}=lessonScript(rules);
+  const show=(seconds,caption,pos,move,options)=>
+    shot(seconds,caption,pos,move,{study:true,...options});
+  const solo='k7/8/8/8/3J4/8/8/K7';
+  const target='k7/8/8/8/3J2p1/8/8/K7';
+  const rook='k7/8/6n1/4p3/3J2p1/8/3R4/K7';
+  const knight=scene(rook,'d4g4').after;
+  const pawn=scene(knight,'g6e7').after;
+
+  chapter('Как Джокер копирует ходы');
+  show(2,'Знакомься, это *Джокер*.',solo,null,{intro:true,aim:'d4',noField:true});
+  show(4.5,'Он всегда может шагнуть как король, на *одну клетку* в любую сторону.',solo,null,{reach:true,noField:true});
+  show(3.6,'А как же тогда забрать пешку *в трёх клетках* от него?',target,null,{reach:true,noField:true,askTarget:'g4'});
+  show(2.6,'Секрет в этом квадрате *пять на пять*.',target,null,{grow:true,fieldAt:.42});
+  show(4.2,'Джокер копирует ходы фигур *в этом квадрате*. Даже чужих!',rook);
+  show(2.6,'Смотри, в квадрат попала *наша ладья*.',rook,null,{copyLine:true});
+  show(2.6,'Теперь Джокер тоже ходит *по прямой*.',rook,null,{reach:true});
+  show(2.05,'Вот и заберём *пешку*!',rook,'d4g4',{path:true,at:.52,speed:.68});
+
+  chapter('Что меняется после хода');
+  show(2.8,'А вернуться тем же путём получится?',knight,null,{askTarget:'d4'});
+  show(4,'Нет. Квадрат сдвинулся, и ладья осталась *за его границей*.',knight,null,{denied:'d4',outside:['d2']});
+  show(4.3,'Зато внутри *чёрный конь*! Теперь Джокер прыгает буквой «Г».',knight,null,
+    {copyLine:true,reach:true,copyAt:1.65,jumpTo:'e5',jumpAt:2.45});
+  show(2,'А если конь уйдёт?',knight,'g6e7',{horse:true,at:.62,speed:.78});
+  show(4.25,'Пешку Джокер *не копирует*, так что у него снова только один шаг.',pawn,null,
+    {outside:['e5'],reach:true,stepAt:1.7});
+
+  const choice='8/1q6/r7/2p5/4J1N1/6B1/1k6/6K1';
+  const check=scene(choice,'e4b7').after;
+  const retreat=scene(check,'b2a1').after;
+  const end=scene(retreat,'b7a6').after;
+  const threat=['b7','b2'];
+  chapter('Конь или слон?');
+  show(4.65,'А здесь в квадрате и *слон*, и *конь*. Чей ход получит Джокер?',choice,null,{grow:true});
+  show(3.1,'Оба! Можно взять пешку *ходом коня*.',choice,null,{jumpTo:'c5',jumpAt:.88});
+  show(1.85,'А можно пойти *как слон*.',choice,null,{askTarget:'b7'});
+  show(2.35,'По диагонали забираем *ферзя*!',choice,'e4b7',{path:true,at:.85,speed:.71,royals:true,threat});
+  show(2.05,'А откуда взялся *шах*?',check,null,{royals:true,threat});
+  show(4.6,'В квадрат попала *чёрная ладья*, и Джокер тут же скопировал её ход.',check,null,
+    {copyLine:true,royals:true,threat});
+  show(1.7,'Король отступает.',check,'b2a1',{royals:true,path:true,at:.42,speed:.88});
+  show(3.35,'А до ладьи всего *один шаг*. Забираем и её!',retreat,'b7a6',{path:true,at:1.83,speed:.75});
+  show(4.05,'Теперь твоя очередь. Смотри, кто попадёт в квадрат *после хода*!',end,null,{aim:'a6',end:true});
+  return finish([]);
+}
+
 // The purple square is evaluated from the current position, including after
 // the opponent moves. Examples use the same moves as a real game.
 function createJokerScript(rules) {
-  const {scene,chapter,shot,finish}=lessonScript(rules);
+  const {scene,chapter,shot,skip,finish}=lessonScript(rules);
   const alone='7k/8/8/8/3J4/8/8/K7';
   const step='7k/8/8/4p3/3J4/8/8/K7';
   const far='7k/8/8/8/3J2p1/8/8/KR6';
@@ -735,7 +720,6 @@ function createJokerScript(rules) {
   const chain='7k/8/8/8/RJ1J4/8/8/K7';
   const kings='8/8/5d2/8/3J4/8/1S6/8';
   const pass='7k/8/8/8/3J1p2/1O6/8/K7';
-  const bird='7k/8/8/8/1F1J1p2/8/8/K7';
   const meal='7k/8/8/8/1n1J4/1M6/8/K7';
   const full=scene(meal,'b3b4').after;
   const trap='3k4/8/3J1N1r/6B1/5N2/8/8/K7 b - - 0 1';
@@ -794,8 +778,7 @@ function createJokerScript(rules) {
   shot(5.1,'Рядом *Гребзбергер*. Чтобы забрать пешку, выберем клетку за ней.',pass,null,{from:'d4',targets:['g4','h4']});
   shot(4.45,'Проходим сквозь пешку… И только теперь *она исчезает*!',pass,'d4g4',{at:.85,path:true,speed:.74});
   shot(4.9,'А свой шаг у Джокера остался. Соседнюю пешку можно *взять прямо*.','7k/8/8/4p3/3J4/1O6/8/K7','d4e5',{path:true,at:2.1});
-  shot(5.65,'Чикенбрежник второго уровня ходит *до двух клеток по прямой*. Джокер тоже!',bird,'d4f4',{path:true,at:2.25});
-  shot(3.9,'А вот расти и откладывать яйца Джокер *не умеет*.',scene(bird,'d4f4').after,null,{aim:'f4'});
+  skip(9.55);
   shot(4.1,'Смотри, наш *Межник проглотил коня*.',meal,'b3b4',{at:1.3,path:true,swallow:true});
   shot(5.25,'Теперь Джокер тоже *прыгает как конь*. Сам глотать фигуры он не может.',full,null,{stored:'b4',reach:true});
 
@@ -847,145 +830,8 @@ function createJokerScript(rules) {
 }
 
 // Egg counters and upgrades come from the same positions as in a live match.
-function createChickenScript(rules) {
-  const {scene,chapter,shot,finish}=lessonScript(rules);
-  const first='7k/8/8/8/3A4/8/8/K7';
-  const take='7k/8/8/3p4/3A4/8/8/K7';
-  const busy='7k/8/8/2p1P3/3A4/8/8/K7';
-  const laid=scene(first,'d4e5').after;
-  const waiting=scene(laid,'h8g8').after;
-  const danger='4r2k/8/8/8/3A4/8/8/K7';
-  const exposed=scene(danger,'d4e5').after;
-  const hatch='7k/8/8/4E3/3A4/8/8/K7 w - - 0 1 - d410,e51';
-  const chicks=scene(hatch,'d4d5').after;
-  const siblings=scene(chicks,'h8g8').after;
-  const parent='3r3k/8/8/4E3/3A4/8/8/K7 b - - 0 1 - d411,e51';
-  const shield='7k/1r6/8/8/8/8/A7/K2r4 w - - 0 1';
-  const pair='7k/8/8/8/3AA3/8/8/K7';
-  const unlike='7k/8/8/8/3AF3/8/8/K7';
-  const rival='7k/8/8/8/3Aa3/8/8/K7';
-  const second='7k/8/8/8/3F4/8/8/K7';
-  const rook='7k/8/3r4/8/3F4/8/8/K7';
-  const wall='7k/8/3r4/3P4/3F4/8/8/K7';
-  const upgrade='7k/8/8/8/3F1F2/8/8/K7';
-  const third='7k/8/8/8/3V4/8/8/K7';
-  const high='7k/8/8/3P4/3V4/8/8/K7';
-  const max='7k/8/8/8/3VV3/8/8/K7';
-  const fork='8/6k1/8/2F1F3/8/6r1/8/K7';
-  const check=scene(fork,'c5e5').after;
-  const reply=scene(check,'g7h8',{at:.55,path:true,royals:true});
-  const attack=[['e5','g7'],['e5','g3']];
-  const save={royals:true,shield:true};
-
-  chapter('Первый уровень');
-  shot(2.8,'Знакомься, это *Чикенбрежник*!',first,null,{intro:true,aim:'d4'});
-  shot(4.3,'В начале партии у тебя может быть только *один* Чикенбрежник.',first,null,{aim:'d4'});
-  shot(4.2,'Видишь голубую полоску? Это *первый уровень*.',first,null,{focus:'d4',rank:true});
-  shot(5,'Он ходит на одну клетку. *Вверх, вниз, влево или вправо*.',first,null,{show:'walk'});
-  shot(3.85,'И так же бьёт. Шаг вперёд, и *пешка наша*!',take,'d4d5',{path:true,at:1.65});
-  shot(3.35,'Сразу на две клетки *пока нельзя*.',first,null,{bad:['d4','d6'],stop:'d6',at:.7});
-
-  chapter('Как отложить яйцо');
-  shot(4.6,'А что за значки по диагонали? Здесь можно *отложить яйцо*!',first,null,{show:'eggs'});
-  shot(4.3,'Выберем клетку справа вверху. Смотри, *вот и яйцо*!',first,'d4e5',{path:true,at:1.67});
-  shot(5.55,'Чикенбрежник остался на месте. Свой ход мы уже сделали. *Ход чёрных*.',laid,null,{aim:'d4'});
-  shot(6.15,'А можно отложить яйцо на чёрную пешку? *Нет*. И забрать её по диагонали нельзя.',busy,null,{bad:['d4','c5'],stop:'c5',at:1.4});
-  shot(5.4,'Справа своя пешка. Эта клетка тоже занята. *Выберем свободную*.',busy,'d4e3',{aim:'e5',show:'eggs',path:true,at:2.55});
-
-  chapter('Два счётчика');
-  shot(5.3,'На яйце число *десять*. Через десять твоих ходов из него вылупится птенец.',laid,null,{focus:'e5'});
-  shot(4.2,'Соперник двинул короля. На яйце *по-прежнему десять*.',laid,'h8g8',{royals:true,at:.57,path:true,focus:'e5'});
-  shot(4.3,'А теперь сходим своим королём. Осталось *девять*!',waiting,'a1b1',{royals:true,at:1.68,path:true,focus:'e5'});
-  shot(4.8,'Можно ходить *любой своей фигурой*. Ходы соперника не считаются.',scene(waiting,'a1b1').after,null,{focus:'e5'});
-  shot(6.8,'А число на Чикенбрежнике? Следующее яйцо он отложит *на твоём пятнадцатом ходу после кладки*.',waiting,null,{focus:'d4'});
-  shot(4.15,'Пока число не исчезло, *второе яйцо отложить нельзя*.',waiting,null,{bad:['d4','c5'],stop:'c5',at:1.35});
-  shot(3.9,'А ходить и забирать фигуры *можно как обычно*.',waiting,'d4d5',{path:true,at:1.24});
-  shot(4.75,'Перенесёмся вперёд. На яйце *единица*. Остался один ход!',hatch,null,{focus:'e5'});
-  shot(4.3,'Шагнём вперёд… Скорлупа треснула! Теперь у нас *двое*!',hatch,'d4d5',{at:.74,path:true});
-  shot(5.1,'Малыш всегда начинает с *первого уровня*. Даже если родитель уже вырос.',chicks,null,{focus:'e5',rank:true});
-  shot(3.85,'Чёрные ходят. А кто теперь может отложить яйцо?',chicks,'h8g8',{at:.5,royals:true,path:true});
-  shot(4.8,'У каждого свой счётчик. Родитель ещё ждёт, а *малыш уже может*!',siblings,'e5f6',{path:true,at:2.75});
-
-  shot(6,'Прошло ещё несколько ходов. *Счётчик исчез*. Родитель снова может отложить яйцо!', '6k1/8/5E2/3AA3/8/8/8/K7 w - - 0 1 - f66,e520','d5c6',{path:true,at:2.9});
-
-  chapter('Яйцо под ударом');
-  shot(4.8,'Яйцо *не ходит и не бьёт*. Что будет, если оставить его под ударом?',danger,'d4e5',{path:true,at:.82});
-  shot(4.25,'Ладья забирает яйцо. Птенец из него *уже не вылупится*.',exposed,'e8e5',{at:1.08,path:true});
-  shot(5.05,'А если заберут *самого Чикенбрежника*? Смотри, яйцо осталось!',parent,'d8d4',{at:1.74,path:true,focus:'e5'});
-  shot(5.15,'Остался один ход. Подвинем короля. *Птенец всё равно вылупился!*',scene(parent,'d8d4').after,'a1b1',{at:1.75,path:true,royals:true});
-  shot(4.5,'И свои фигуры через яйцо не пройдут. *Не закрой себе дорогу!*','7k/8/8/8/3FEp2/8/8/K7',null,{bad:['d4','f4'],stop:'e4',at:1.12});
-  shot(4.15,'А может ли яйцо спасти короля? *Шах от ладьи*!',shield,null,save);
-  shot(4.8,'Королю некуда идти. Но между ним и ладьёй есть *пустая клетка*.',shield,null,{...save,empty:'b1'});
-  shot(4.8,'Отложим туда яйцо. Оно перекрыло путь ладье. *Шаха нет!*',shield,'a2b1',{...save,at:1.18,path:true});
-
-  chapter('Как объединить двоих');
-  shot(5,'Поставим одного Чикенбрежника на клетку другого. *Они объединились!*',pair,'d4e4',{path:true,at:2.28});
-  shot(4,'Две зелёные полоски. Это уже *второй уровень*!',scene(pair,'d4e4').after,null,{focus:'e4',rank:true});
-  shot(4.45,'Первый и второй? *Не получится*. Уровни должны совпадать.',unlike,null,{bad:['d4','e4'],stop:'e4',at:.84});
-  shot(5.2,'А если рядом чёрный? Мы просто *заберём его*. Уровень не изменится.',rival,'d4e4',{path:true,at:1.8});
-  shot(4.15,'Помнишь наших птенца и родителя? Давай *объединим их*.',siblings,'d5e5',{at:2.24,path:true});
-  shot(6.25,'У птенца счётчика не было. Но *ждать всё равно придётся*. Всегда остаётся большее число.',scene(siblings,'d5e5').after,null,{focus:'e5'});
-
-  chapter('Второй уровень');
-  shot(4.4,'Теперь можно ходить и бить по прямой *на одну или две клетки*.',second,null,{show:'walk'});
-  shot(3.65,'До ладьи две клетки. *Заберём её!*',rook,'d4d6',{at:1.52,path:true});
-  shot(4.2,'А если на пути пешка? *Перепрыгнуть через неё нельзя*.',wall,null,{bad:['d4','d6'],stop:'d5',at:1.35});
-  shot(5,'По диагонали всё как раньше. На соседней клетке можно *отложить яйцо*.',second,'d4c3',{path:true,at:2.68,show:'eggs'});
-  shot(4.7,'Соединим двух Чикенбрежников второго уровня. Получим *третий*!',upgrade,'d4f4',{path:true,at:2.14});
-  shot(3.75,'Выше уже некуда. *Четвёртого уровня нет*.',max,null,{bad:['d4','e4'],stop:'e4',at:.85});
-
-  chapter('Третий уровень');
-  shot(4.4,'Три золотые полоски! Теперь можно ходить и *по диагонали*.',third,null,{show:'walk'});
-  shot(3.8,'Но по-прежнему не дальше *двух клеток*.',third,null,{bad:['d4','g7'],stop:'g7',at:.72});
-  shot(4.9,'Нажмём на соседнюю диагональ. Чикенбрежник *сам перейдёт туда*.',third,'d4e5',{path:true,at:1.85});
-  shot(4.65,'А куда делись яйца? Теперь их можно откладывать *ходом коня*!',third,null,{show:'eggs'});
-  shot(4.55,'Две клетки вверх и одна вправо. Даже пешка *не помешает*.',high,'d4e6',{path:true,at:2.26,elbow:'d6'});
-  shot(5.35,'Через пешку перелетело *яйцо*. Сам Чикенбрежник так прыгать не умеет.',scene(high,'d4e6').after,null,{aim:'d4',focus:'e6'});
-
-  shot(4.9,'А вот на пути слон. При обычном ходе *перепрыгнуть через него нельзя*.','k7/8/5p2/4B3/3V4/8/8/K7',null,{bad:['d4','f6'],stop:'e5',at:1.12});
-
-  chapter('Шах и выигрыш ладьи');
-  shot(5,'Можно ли дать шах и напасть на ладью? Пока у обоих *второй уровень*.',fork,null,{royals:true,pair:['g7','g3']});
-  shot(4.2,'Объединим их. Теперь можно бить по диагонали. *Шах!*',fork,'c5e5',{at:1.16,path:true,royals:true,attack});
-  shot(3.9,'Под ударом сразу *король и ладья*.',check,null,{royals:true,attack});
-  shot(3.15,'Король уходит в угол.',check,'g7h8',{royals:true,at:.68,path:true});
-  shot(4,'А мы идём на две клетки по диагонали и *забираем ладью*!',reply.after,'e5g3',{royals:true,at:1.63,path:true});
-  shot(3.75,'Теперь попробуй поиграть за *Чикенбрежника*.',first,null,{intro:true,aim:'d4',end:true});
-
-  return finish([
-    {name:'Забери пешку',goal:'Забери чёрную пешку. Шагни на одну клетку по прямой.',
-      fen:take,answer:'d4d5',chapter:0,tip:'Нажми на чёрную пешку прямо над Чикенбрежником.',
-      action:'Шаг вперёд!',success:'На первом уровне Чикенбрежник бьёт на одну клетку по прямой.'},
-    {name:'Отложи яйцо',goal:'Обе верхние диагонали заняты. Отложи яйцо на свободную клетку.',
-      fen:busy,answer:'d4e3',chapter:1,anyEgg:true,tip:'Нажми на любой из двух значков яйца внизу.',
-      action:'Появилось яйцо!',success:'Чикенбрежник остался на месте. Теперь ход соперника.'},
-    {name:'Помоги птенцу вылупиться',goal:'На яйце осталась единица. Шагни вперёд, чтобы встать слева от птенца.',
-      fen:hatch,answer:'d4d5',chapter:2,tip:'Нажми на голубую точку прямо над Чикенбрежником.',
-      action:'Скорлупа треснула!',success:'Десятый ход! Вылупился ещё один Чикенбрежник первого уровня.'},
-    {name:'Спаси короля',goal:'Ладья дала шах. Отложи яйцо между ладьёй и белым королём.',
-      fen:shield,answer:'a2b1',chapter:3,...save,tip:'Нажми на клетку справа от белого короля.',
-      action:'Яйцо закрыло короля!',success:'Ладья не может бить сквозь яйцо. Шаха больше нет!'},
-    {name:'Получи второй уровень',goal:'Объедини двух белых Чикенбрежников первого уровня.',
-      fen:pair,answer:'d4e4',chapter:4,tip:'Нажми на второго белого Чикенбрежника справа.',
-      action:'Двое стали одним!',success:'Две зелёные полоски! Теперь можно ходить на две клетки.'},
-    {name:'Забери ладью',goal:'Забери чёрную ладью за один ход Чикенбрежником второго уровня.',
-      fen:rook,answer:'d4d6',chapter:5,tip:'Нажми на ладью на две клетки выше Чикенбрежника.',
-      action:'Две клетки вперёд!',success:'Путь был свободен. Чикенбрежник добрался до ладьи.'},
-    {name:'Перебрось яйцо',goal:'Отложи яйцо через пешку. Отсчитай две клетки вверх и одну вправо.',
-      fen:high,answer:'d4e6',chapter:6,elbow:'d6',tip:'Выбери верхний значок яйца справа от пешки.',
-      action:'Яйцо перелетело через пешку!',success:'На третьем уровне яйцо можно отложить ходом коня.'},
-    {name:'Дай шах объединением',goal:'Объедини двух белых Чикенбрежников, чтобы дать шах и напасть на ладью.',
-      fen:fork,answer:'c5e5',chapter:7,reply,attack,royals:true,
-      action:'Третий уровень. Шах!',replyText:'Чёрный король уходит в угол.',
-      tip:'Перемести левого Чикенбрежника на клетку правого.',
-      next:{name:'Забери ладью по диагонали',goal:'Король ушёл. Забери чёрную ладью ходом по диагонали.',
-        fen:reply.after,answer:'e5g3',chapter:7,royals:true,tip:'Нажми на ладью справа внизу.',
-        action:'Забираем ладью!',success:'Ты дал шах объединением и выиграл ладью!'}}
-  ],(item,m,answer)=>item.anyEgg?!!m.lay:m.to===answer.to);
-}
-
 function createMezhnikScript(rules) {
-  const {scene,chapter,shot,finish}=lessonScript(rules);
+  const {scene,chapter,shot,skip,finish}=lessonScript(rules);
   const play=(pos,uci)=>scene(pos,uci).after;
   function loaded(fen,square,...pieces) {
     const pos=rules.parseFEN(fen);
@@ -1016,9 +862,9 @@ function createMezhnikScript(rules) {
   const variants='7k/8/8/2it4/3M4/8/8/K7';
   const fed=loaded('7k/8/3p4/8/3M4/8/8/K7','d4','wR');
   const pass=loaded('7k/8/8/8/3M1n2/8/8/K7','d4','wO');
-  const bird=loaded('7k/8/8/8/3M4/8/8/K7','d4',{piece:'wF',brood:8});
-  const mimic=loaded('7k/8/8/8/3M1n2/8/8/K7','d4','wJ');
-  const nested=loaded('7k/8/8/8/3MM3/8/8/K7','e4','wN');
+  const mimic='7k/8/8/8/3j1n2/2M5/8/K7';
+  const afterJoker=play(play(mimic,'c3d4'),'h8g8');
+  const nested=loaded('7k/8/8/8/3MM3/8/8/K7','e4','bR','wN');
   const packed=play(nested,'d4e4');
   const jumpReady=play(packed,'h8g8');
   const mate='R2M3k/4N1pp/7n/8/8/8/8/K7';
@@ -1075,22 +921,21 @@ function createMezhnikScript(rules) {
   chapter('Кто не останется внутри');
   shot(5.1,'Проглотим пешку. Где её значок? *Пешку Межник сразу переварил*.',snack,'d4c5',{path:true,at:.77});
   shot(4.2,'Своя пешка, Пешеход и пешка-торпеда *тоже исчезают*.',variants,'d4d5',{path:true,at:2.25,aim:'c5'});
-  shot(4.8,'А вот чёрное яйцо. Проглотим его. *Птенца уже не будет*.','7k/8/8/4e3/3M4/8/8/K7','d4e5',{at:1.71,path:true});
+  skip(4.8);
   shot(4.7,'А если внутри уже была ладья? Заберём пешку *ходом ладьи*.',fed,'d4d6',{path:true,at:2.08});
   shot(4.7,'Пешка исчезла. *Ладья осталась* и по-прежнему даёт свои ходы.',play(fed,'d4d6'),null,{inspect:true,marks:'d6'});
-  shot(5.75,'Кирпич соперника тоже можно съесть. *Ни кирпич, ни яйцо внутри не останутся*.','7d/8/8/4w3/3M4/8/8/K7','d4e5',{at:1.56,path:true});
+  skip(5.75);
   shot(4.55,'*Королей глотать нельзя*. Даже своего короля внутрь не спрячешь.',king,null,{bad:['d4','d3'],stop:'d3',royals:true,at:.65});
 
   chapter('Особые фигуры внутри');
   shot(4.35,'Внутри Гребзбергер. Выберем *пустую клетку за конём*.',pass,null,{from:'d4',targets:['g4','h4']});
   shot(4.6,'Проходим сквозь коня… Теперь *он тоже внутри*!',pass,'d4g4',{path:true,at:1,speed:.75});
-  shot(6.7,'А вот Чикенбрежник второго уровня. Можно ходить на две клетки, но *откладывать яйца нельзя*.',bird,null,{marks:'d4'});
-  shot(5.15,'Шагнём вправо. *Чикенбрежник остаётся внутри*.',bird,'d4e4',{path:true,at:1.25});
-  shot(5.8,'С Джокером внутри смотрим, кто рядом с самим Межником. В квадрате *чёрный конь*.',mimic,null,{field:true});
-  shot(3.55,'Значит, Межник тоже может *прыгнуть как конь*.',mimic,'d4e6',{at:1.52,path:true});
-  shot(4.5,'А можно проглотить *другого Межника*? В правом уже сидит конь.',nested,null,{aim:'e4'});
-  shot(4.15,'Можно! Теперь левый Межник *получил и ходы коня*.',nested,'d4e4',{path:true,at:.78});
-  shot(3.8,'Чёрные отвечают. Попробуем прыгнуть.',packed,'h8g8',{at:.45,royals:true,path:true});
+  skip(11.85);
+  shot(5.8,'Проглотим *Джокера*. Межник не получит его способность копировать ходы.',mimic,'c3d4',{at:1.15,path:true});
+  shot(3.55,'Рядом конь, но *прыгнуть как он нельзя*.',afterJoker,null,{aim:'f4',bad:['d4','e6'],stop:'e6',at:1.25});
+  shot(4.5,'А вот другой Межник. Внутри у него *ладья и конь*.',nested,null,{aim:'e4',inspect:true});
+  shot(4.15,'Проглотим его. *Обе фигуры* перейдут к нам.',nested,'d4e4',{path:true,at:.85});
+  shot(3.8,'Видишь два значка? Теперь у нас *ладья и конь*.',packed,'h8g8',{at:.45,royals:true,path:true,inspect:true});
   shot(4.35,'*Получилось!* Межник прыгает как конь.',jumpReady,'e4f6',{path:true,at:1.13});
 
   chapter('Мат в два хода');
@@ -1145,7 +990,6 @@ function createDubldedScript(rules) {
   const open='7k/8/8/8/3D4/8/8/8';
   const knight='7k/8/8/4n3/3D4/8/8/8';
   const guarded='4r2k/8/8/4n3/3D4/8/8/8';
-  const castle='k7/8/8/8/8/8/8/4D2R';
   const behind='7k/8/8/8/3DP3/8/8/8';
   const built=play(behind,'d4f4');
   const occupied='7k/8/8/8/3DPb2/8/8/8';
@@ -1160,31 +1004,25 @@ function createDubldedScript(rules) {
   const path='8/8/8/8/R1W4k/8/4D3/8';
   const lock='7k/8/8/8/r1W1D3/8/8/8';
   const first=play(open,'d4f4'),again=play(first,'h8g8');
-  const second=play(again,'d4d6'),two=play(second,'g8h8');
-  const third=play(two,'d4b4');
-  const danger='7k/8/8/8/r1W1D1W1/8/8/8 w - - 0 1 - - c4';
-  // Three positions from the Dublded film. Each response is played by the match rules.
   const pawn='2d5/pp3p2/2p2n2/8/2P4P/1P2D3/P2N2p1/8';
   const stop=play(pawn,'e3g1'),approach=play(stop,'c8b8');
   const close=play(approach,'e3f2'),take=play(close,'b8a8');
   const trap='r6d/2p1pppp/8/3B4/7N/4P3/PP4PP/1RD5 b - - 0 1';
   const raid=play(trap,'a8a2'),caught=play(raid,'c1a3');
   const reply=scene(caught,'a2a3',{path:true,at:.52});
-  const mate='5RWd/1p4pp/2p5/3p4/1P1P4/r1P1W3/5PPP/6D1 b - - 0 1 - - g8';
-  const last=play(mate,'a3a1'),won=play(last,'g1e1');
+  const mate='5RWk/6pp/4D3/8/8/8/8/8';
+  const won=play(mate,'e6g8');
   const checkLine=[['d8','d4']],blocked=[['d8','d6','safe']];
   const openLine=[['a4','h4']],cut=[['a4','c4','warn']];
-  const attack=[['a1','g1']],cover=[['a1','e1','safe']],win=[['f8','h8']];
+  const closed=[['f8','g8','warn']],win=[['f8','h8']];
   const build={ring:true,path:true},delay={at:.58,path:true};
 
   chapter('Король с кирпичами');
-  shot(4.8,'Можно ли поставить мат кирпичом? Смотри, как это делает *Дубльдед*!',mate,null,{aim:'g1',order:true});
-  shot(5.05,'Он занимает место *короля*. Если ему поставят мат, мы проиграем.',open,null,{aim:'d4',intro:true});
+  shot(4.15,'Знакомься, это *Дубльдед*! Он умеет строить стены.',open,null,{aim:'d4',intro:true});
+  shot(5.05,'Он занимает место *короля*. Если ему поставят мат, мы проиграем.',open,null,{aim:'d4'});
   shot(4.2,'Дубльдед ходит на *одну клетку* в любую сторону.',open,null,{walk:true});
   shot(3.9,'И бьёт так же. Заберём коня *по диагонали*.',knight,'d4e5',{path:true,at:1.65});
   shot(5.65,'А если коня защищает ладья? Брать нельзя. Дубльдед попадёт *под шах*.',guarded,null,{lines:[['e8','e5']],bad:['d4','e5'],stop:'e5',at:1.7});
-  shot(4.95,'А можно сделать рокировку? Посмотри, что будет, если нажать *сюда*.',castle,null,{aim:'e1',spot:'g1'});
-  shot(4.9,'Вместо рокировки появился *кирпич*! Дубльдед остался на месте.',castle,'e1g1',{path:true,at:.32});
 
   chapter('Где можно строить');
   shot(4.2,'Вокруг Дубльдеда представь квадрат *пять на пять* клеток.',open,null,{frame:true});
@@ -1216,15 +1054,10 @@ function createDubldedScript(rules) {
   shot(5.7,'Теперь кирпич на краю квадрата. Как только чёрные сходят, мы сможем *его убрать*.',nearer,'h8g8',{ring:true,aim:'g4',path:true,at:2.7,royals:true});
   shot(5.65,'А этот кирпич защищает нас от ладьи. Убирать его *нельзя*. Получится шах.',lock,null,{lines:cut,expose:['a4','e4'],denied:'c4'});
 
-  chapter('Какой кирпич исчезнет');
+  chapter('Два кирпича');
   shot(5.05,'У каждого игрока может быть *два своих кирпича*. Ставим первый справа.',open,'d4f4',{path:true,at:2.4});
   shot(3.75,'Чёрные ходят королём. Теперь снова наш ход.',first,'h8g8',{...delay,royals:true});
-  shot(3.3,'Поставим *второй* кирпич сверху.',again,'d4d6',{path:true,at:.92,order:true});
-  shot(3.85,'Король вернулся. Какой кирпич мы поставили *раньше*?',second,'g8h8',{...delay,order:true,royals:true});
-  shot(4.2,'Правый! Он отмечен *единицей*. Следи за ним.',two,null,{aim:'f4',order:true});
-  shot(4.6,'Ставим *третий* кирпич слева. Первый рассыпается!',two,'d4b4',{path:true,at:1.21,order:true});
-  shot(4.45,'Верхний теперь самый старый. В следующий раз исчезнет *он*.',third,null,{order:true,aim:'d6'});
-  shot(6,'А здесь первый кирпич закрывает нас от ладьи. Третий ставить *нельзя*. Откроется шах.',danger,null,{order:true,lines:cut,expose:['a4','e4'],denied:'e6'});
+  shot(3.3,'Поставим *второй* кирпич сверху.',again,'d4d6',{path:true,at:.92});
 
   chapter('Останови пешку');
   shot(4.65,'Чёрной пешке остался *один шаг до ферзя*. Как её остановить?',pawn,null,{lines:[['g2','g1']],spot:'g1'});
@@ -1245,16 +1078,11 @@ function createDubldedScript(rules) {
   shot(3.1,'Ладья всё-таки *забирает кирпич*…',caught,'a2a3',{path:true,at:.9});
   shot(3.85,'И мы забираем её *пешкой*! Ловушка сработала.',reply.after,'b2a3',{path:true,at:1.05});
 
-  chapter('Мат кирпичом');
-  shot(5.15,'А теперь тот самый мат. Наверху наш *первый кирпич*. Второй внизу.',mate,null,{order:true,aim:'g8'});
-  shot(4.5,'Посмотри на белую ладью. Ей мешает *наш же кирпич*.',mate,null,{order:true,lines:[['f8','g8','warn']],aim:'f8'});
-  shot(3.75,'Ход чёрных. Ладья спускается вниз. *Шах!*',mate,'a3a1',{path:true,at:.93,then:attack,alarm:'g1'});
-  shot(5.4,'Сверху свои пешки. А слева и справа бьёт ладья. *Уйти некуда*.',last,null,{lines:[['a1','h1']],cage:['f2','g2','h2'],dangerAt:'g1'});
-  shot(4.65,'Есть *единственный ход*. Куда поставить кирпич, чтобы закрыться?',last,null,{ring:true,lines:attack,order:true});
-  shot(4.85,'На две клетки влево! *Третий кирпич* закрывает нас от ладьи.',last,'g1e1',{path:true,at:1.52,order:true,lines:attack,then:cover});
-  shot(4.8,'А наверху исчез самый первый кирпич. *Белая ладья даёт шах!*',won,null,{lines:win,missing:'g8',dangerAt:'h8'});
-  shot(6.1,'Почему чёрные не поставят кирпич между ними? Эта клетка *слишком близко* к Дубльдеду.',won,null,{ring:'h8',lines:win,denied:'g8'});
-  shot(4.8,'Снизу свои пешки. Подойти к ладье нельзя. *Мат!*',won,null,{lines:win,cage:['g7','h7','g8'],dangerAt:'h8',finishWall:true});
+  chapter('Мат ладьёй');
+  shot(4.3,'Белой ладье мешает *свой кирпич*. За ним чёрный король.',mate,null,{royals:true,lines:closed,aim:'f8'});
+  shot(4.2,'Нажми на *кирпич*, чтобы открыть путь ладье.',mate,null,{royals:true,ring:true,aim:'e6',spot:'g8'});
+  shot(3.6,'Убираем кирпич. *Шах!*',mate,'e6g8',{royals:true,lines:closed,then:win,alarm:'h8',at:.7});
+  shot(4.8,'Снизу свои пешки. Подойти к ладье нельзя. *Мат!*',won,null,{royals:true,lines:win,cage:['g7','h7','g8'],dangerAt:'h8'});
   shot(3.7,'Теперь попробуй поиграть за *Дубльдеда*.',open,null,{aim:'d4',intro:true,end:true});
 
   return finish([
@@ -1270,9 +1098,9 @@ function createDubldedScript(rules) {
     {name:'Открой шах',goal:'Нашей ладье мешает кирпич. Убери его, чтобы дать шах чёрному королю.',
       fen:path,chapter:3,answer:'e2c4',lines:cut,then:openLine,alarm:'h4',royals:true,tip:'Нажми на белый кирпич слева вверху от Дубльдеда.',
       action:'Кирпич убран. Шах!',success:'Дубльдед остался на месте, а ладья теперь бьёт по всему ряду.'},
-    {name:'Замени первый кирпич',goal:'Поставь третий кирпич на две клетки влево. Следи за кирпичом с единицей.',
-      fen:two,chapter:4,answer:'d4b4',order:true,tip:'Нажми на второй квадрат слева от Дубльдеда.',
-      action:'Первый кирпич исчез!',success:'Осталось два кирпича. Теперь самый старый стоит сверху.'},
+    {name:'Два кирпича',goal:'Один кирпич уже справа. Поставь второй над Дубльдедом.',
+      fen:again,chapter:4,answer:'d4d6',tip:'Нажми на клетку на два ряда выше Дубльдеда.',
+      action:'Ставим второй кирпич!',success:'Теперь у тебя два кирпича.'},
     {name:'Останови пешку',goal:'Чёрная пешка идёт вниз. Поставь кирпич так, чтобы она не превратилась в ферзя.',
       fen:pawn,chapter:5,answer:'e3g1',tip:'Выбери пустую клетку прямо под чёрной пешкой.',
       action:'Дорога закрыта!',success:'Пешка бьёт по диагонали. Кирпич прямо перед собой она взять не может.'},
@@ -1282,10 +1110,10 @@ function createDubldedScript(rules) {
       next:{name:'Забери ладью',goal:'Теперь ходи белой пешкой. Забери ладью, которая съела кирпич.',
         fen:reply.after,chapter:6,answer:'b2a3',tip:'Нажми на чёрную ладью слева вверху от пешки.',
         action:'Ладья наша!',success:'Пешка защищала кирпич. За него мы получили целую ладью!'}},
-    {name:'Поставь мат',goal:'Ладья даёт шах. Закройся третьим кирпичом и открой путь своей ладье наверху.',
-      fen:last,chapter:7,answer:'g1e1',lines:attack,then:[...cover,...win],order:true,alarm:'h8',finishWall:true,
-      tip:'Выбери клетку на две клетки левее белого Дубльдеда.',
-      action:'Закрываемся. А наверху мат!',success:'Старый кирпич исчез. Твоя ладья поставила мат!'}
+    {name:'Поставь мат',goal:'Убери кирпич, чтобы поставить мат ладьёй.',
+      fen:mate,chapter:7,answer:'e6g8',lines:closed,then:win,royals:true,alarm:'h8',
+      tip:'Нажми на кирпич между ладьёй и королём.',
+      action:'Открываем путь ладье!',success:'Ладья поставила мат!'}
   ],(item,m,answer)=>m.to===answer.to);
 }
 
@@ -1418,6 +1246,12 @@ function createKnightPawnScript(rules) {
   const standoff='7k/8/8/4p3/3Р4/8/8/1K6';
   const queen='7k/8/5q2/8/3Р4/8/8/1K6 b - - 0 1';
   const file='7k/8/3q4/8/3Р4/8/8/1K6 b - - 0 1';
+  const kingDiagonal='8/8/8/8/3Р4/2k5/8/1K6 b';
+  const kingSide='8/8/8/8/2kР4/8/8/1K6 b';
+  const rookSide='7k/8/8/8/3Р3r/8/8/1K6 b';
+  const pair='6k1/8/3р1р2/8/3Q4/8/8/1K6';
+  const first=scene(pair,'d4d6');
+  const kingReply=scene(first.after,'g8h8',{at:.32,path:true,royals:true});
   const jump='7k/8/4n3/8/3Р4/8/8/1K6 b - - 0 1';
   const block='7k/8/6b1/8/8/8/3Р4/1K6';
   const covered=scene(block,'d2d3').after;
@@ -1439,11 +1273,19 @@ function createKnightPawnScript(rules) {
   shot(4.2,'Удар наискосок! *Броня* его остановила.',slope,null,{bad:['f6','d4'],stop:'d4',at:.73,armor:'d4'});
   shot(3.4,'Даже другая пешка *не пробьёт броню*.',standoff+' b - - 0 1',null,{bad:['e5','d4'],stop:'d4',at:.75,armor:'d4'});
   shot(3.6,'А вот наш рыцарь *может ответить*!',standoff,'d4e5',{at:1.28,path:true});
+  shot(3.55,'Даже король не возьмёт рыцаря *по диагонали*.',kingDiagonal,null,{bad:['c3','d4'],stop:'d4',at:.81,armor:'d4',royals:true});
+  shot(3.25,'А если король стоит *сбоку*?',kingSide,null,{shift:['c3','c4'],threatLine:['c4','d4'],royals:true});
+  shot(3.55,'Шаг *по прямой*, и король забирает рыцаря!',kingSide,'c4d4',{at:.94,path:true,royals:true});
   chapter('Где броня не спасёт');
   shot(3.6,'Ферзь бьёт *по диагонали*. Броня держит!',queen,null,{bad:['f6','d4'],stop:'d4',at:.62,armor:'d4'});
   shot(3.3,'А если переставить ферзя *прямо над пешкой*?',file,null,{shift:['f6','d6'],threatLine:['d6','d4']});
   shot(3.95,'Теперь он берёт её *по прямой*. Так может и ладья.',file,'d6d4',{at:1.08,path:true});
+  shot(3.95,'Ладья бьёт *по горизонтали*. Броня не спасает!',rookSide,'h4d4',{at:1.85,path:true});
   shot(4.15,'А конь прыгает *буквой «Г»*. Тут броня тоже не спасёт.',jump,'e6d4',{at:1.32,horse:true});
+  shot(4.7,'Смотри на *правую пешку*. По диагонали ферзь её не возьмёт.',pair,null,{bad:['d4','f6'],stop:'f6',at:1.23,armor:'f6'});
+  shot(3.5,'Сначала заберём левую пешку *по вертикали*.',pair,'d4d6',{at:1.44,path:true});
+  shot(3.2,'Чёрный король отошёл. А теперь?',first.after,'g8h8',{at:.55,path:true,royals:true});
+  shot(5.5,'Теперь берём ту же пешку *сбоку*! Броня защищает *только по диагонали*.',kingReply.after,'d6f6',{at:1.42,path:true});
   chapter('Щит для короля');
   shot(3.5,'Слон даёт *шах*. Как выручить короля?',block,null,{royals:true,threatLine:['g6','b1']});
   shot(3.6,'Шаг вперёд. Пешка *закрыла диагональ*!',block,'d2d3',{at:.98,path:true,royals:true,guard:['g6','b1']});
@@ -1467,9 +1309,13 @@ function createKnightPawnScript(rules) {
     {name:'Ответный удар',chapter:2,fen:standoff,answer:'d4e5',
       goal:'Чёрная пешка не пробьёт броню. Забери её.',tip:'Нажми на чёрную пешку по диагонали.',
       action:'Рыцарь атакует!',success:'Броня защищает и не мешает бить в ответ.'},
-    {name:'Обойди броню',chapter:3,fen:'6k1/8/3р1р2/8/3Q4/8/8/1K6',answer:'d4d6',
+    {name:'Обойди броню',chapter:3,fen:pair,answer:'d4d6',
       goal:'Забери ферзём одну из двух пешек-рыцарей.',tip:'По диагонали броня крепкая. Бей прямо вверх.',
-      action:'Ферзь бьёт по прямой.',success:'Ты нашёл слабое место в броне!'},
+      action:'Ферзь бьёт по прямой.',reply:kingReply,replyText:'Король отошёл. Снова твой ход.',
+      next:{name:'Удар сбоку',chapter:3,fen:kingReply.after,answer:'d6f6',
+        goal:'Теперь забери вторую пешку-рыцаря по горизонтали.',
+        tip:'Веди ферзя на две клетки вправо.',
+        action:'Удар сбоку!',success:'По диагонали броня держит. По прямой рыцаря можно взять!'}},
     {name:'Прыжок коня',chapter:3,fen:'7k/8/8/4р3/8/3N4/8/1K6',answer:'d3e5',horse:true,
       goal:'Забери пешку-рыцаря белым конём.',tip:'Две клетки вверх и одна вправо.',
       action:'Прыжок буквой «Г»!',success:'От прыжка коня броня не спасает.'},

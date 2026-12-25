@@ -200,7 +200,7 @@
   .show-nav .open-nav svg {rotate:-45deg}
   .army-preview {left:min(50%,100% - var(--panel) - var(--board) / 2 - 10px)}
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .game-setup {
     pointer-events:auto;
     padding:calc(58px + env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));
@@ -263,7 +263,7 @@
   .templates button {font-size:1em;height:2.42em}
   .templates button span span {display:none}
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait), (max-height:600px) and (orientation:landscape) {
+@media(width < 941px), (max-height:600px) and (orientation:landscape) {
   .army-row {display:grid;grid-template-columns:5.6em minmax(0,1fr);align-items:center;gap:.24em}
   .match .army-row h3 {margin:0;font-size:.93em;gap:.22em}
   .local-armies {gap:.5em}

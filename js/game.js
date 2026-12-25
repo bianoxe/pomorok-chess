@@ -25,33 +25,30 @@ function createGame(lobby,sound,onExit) {
   mateTip.append(mateIntro);
   function positionMateTip() {
     mateTip.remove();
-    if (!ended || match?.status.reason!=='checkmate' || reviewing || (loss.inert && !dialog.open)) return;
-    const phone=motion.phone.matches;
+    if (network?.online || !ended || match?.status.reason!=='checkmate' || reviewing || (loss.inert && !dialog.open)) return;
     const king=rules.findKing(match.pos,match.pos.turn);
     const hint=match.pos.stun?.[king]?'Оглушение мешает уйти.':
-      match.pos.board[king][1]==='S'?'Под шахом Светогор не прыгает конём.':'';
+      match.pos.board[king][1]==='S'?'У Светогора нет безопасного шага.':'';
     mateIntro.textContent=hint || (loss.inert?'Поля под боем':'Мат · поля под боем');
-    if (phone) $('.moves').before(mateTip);
-    else (loss.inert ? $('dialog p') : title).after(mateTip);
+    if (motion.wide.matches) (loss.inert ? $('dialog p') : title).after(mateTip);
+    else $('.moves').before(mateTip);
     board.mateCaption(mateTip);
   }
-  motion.phone.addEventListener('change',positionMateTip);
+  motion.wide.addEventListener('change',positionMateTip);
   const help=$('.piece-help'), ability=$('#ability');
-  function showPiece(info,inspect=false) {
-    help.hidden=!info || inspect;
+  function showPiece(info) {
+    help.hidden=!info;
     if (ability.matches(':popover-open')) ability.hidePopover();
     if (!info) return;
     help.setAttribute('aria-label','Как ходит '+info.name+'?');
     ability.querySelector('strong').textContent=info.name;
     ability.querySelector('img').src=info.src;
     ability.querySelector('p').textContent=info.rule;
-    if (inspect) ability.showPopover();
   }
   const rules=createRules(), board=createBoard(arena,rules,submit,promote,chooseAction,showPiece);
   const tools=$('.duel-tools'), best=$('.best'), undo=$('.undo'), redo=$('.redo');
   const advice=$('.advice'), preview=setup.querySelector('.army-preview');
   const menu=[...lobby.querySelectorAll('.sections,.brand,.idea,.match,.open-nav')];
-  const stack=sidebar.querySelector('.nav-stack'), narrow=matchMedia('(max-width:940px)');
   const avatar=setup.querySelector('[data-mode=bot] svg').cloneNode(true);
   $('.opponent .identity').prepend(avatar);
   const resign=document.createElement('button');
@@ -60,9 +57,64 @@ function createGame(lobby,sound,onExit) {
   $('.decision').append(resign);
   let analyst, leaving, previewLabel,marks;
   function placeTools() {
-    (narrow.matches?room:stack).append(tools);
+    (motion.wide.matches ? sidebar.querySelector('.nav-stack') : room).append(tools);
   }
-  narrow.addEventListener('change',()=>{if(match) placeTools()});
+  motion.wide.addEventListener('change',()=>{if (match) placeTools()});
+  let network=null, sending=false;
+  const restart=tools.querySelector('.restart');
+  const friendIcon=setup.querySelector('[data-mode=friend] svg').cloneNode(true);
+  function networkStatus(message) {
+    if (!network) return;
+    $('.rival-level').textContent=message || (network.online?'Онлайн':'По сети · '+network.code);
+  }
+  function syncRoom(channel,state) {
+    const white=state.side==='w';
+    channel.ready=state.ready;
+    if (!match || network?.id!==state.id) {
+      channel.id=state.id;
+      const opts={variant:'wifi',online:state.online,local:false,side:white?'white':'black',
+        army:state.army,botArmy:state.opponent,acceptedLineups:true,network:channel,time:state.time,analysis:state.analysis};
+      const restored=createMatch(rules,opts,performance.now());
+      for (const code of state.moves) {
+        const move=restored.status.moves.find(m=>rules.moveToUci(m)===code);
+        restored.play(move,performance.now());
+      }
+      restored.syncClocks(state.clocks,performance.now());
+      start(opts,restored,state.id+'-'+state.side);
+    }
+    for (const code of state.moves.slice(match.log.length)) {
+      const move=match.status.moves.find(m=>rules.moveToUci(m)===code);
+      submit(move,false,true);
+    }
+    if (state.clocks) {
+      match.syncClocks(state.clocks,performance.now());
+      refreshClocks();
+      scheduleClock();
+    }
+    if (state.result && !ended) {
+      match.remoteEnd(state.result.reason,state.result.result,performance.now());
+      conclude(0);
+    }
+    networkStatus(!state.ready?'Подключаем соперника…':state.departed?'Соперник вышел':'');
+    if (state.ready) renderTurn();
+    if (ended) {
+      const text=network.online?'К режимам':state.departed?'Соперник вышел':state.again.includes(state.side)?'Ждём соперника…':
+        state.again.length?'Принять реванш':'Реванш';
+      rematch.querySelector('span').textContent=text;
+      rematch.disabled=!network.online && (!!state.departed || state.again.includes(state.side));
+      if (dialog.dataset.kind==='result') {
+        ok.disabled=rematch.disabled;
+        ok.textContent=text;
+      }
+    }
+  }
+  function networkClosed() {
+    if (!network) return;
+    networkStatus('Комната закрыта');
+    if (!ended) modal('error','Комната закрыта','Подключение потеряно.','В меню',leave,'Закрыть',leave);
+    rematch.disabled=true;
+    if (dialog.dataset.kind==='result') ok.disabled=true;
+  }
   let match, settings, worker, ended, seats, reviewing, saveGame, armyReady=0;
   const timers=new Set();
   let ticker, past=null;
@@ -90,7 +142,7 @@ function createGame(lobby,sound,onExit) {
     arena.inert=false;
     if (!match.status.over) renderTurn();
     showPosition(match,from,match.log.length);
-    marks.select(match.log.length,match);
+    marks?.select(match.log.length,match);
     controls();
     scroll();
   }
@@ -113,13 +165,13 @@ function createGame(lobby,sound,onExit) {
     arena.inert=true;
     if (!match.status.over) renderTurn();
     showPosition({human:match.human,bot:match.bot,pos:entry.after.pos,status:{over:true}},from,ply);
-    marks.select(ply,entry.after);
+    marks?.select(ply,entry.after);
     controls();
     scroll(true);
   }
   historyBar.querySelector('button').onclick=closePast;
   function refreshClocks() {
-    if (!match?.local) return;
+    if (!match || (!match.local && !network)) return;
     const now=performance.now();
     for (const side of ['w','b']) {
       const seat=seats[side], clock=seat.querySelector('time');
@@ -134,16 +186,16 @@ function createGame(lobby,sound,onExit) {
   function pollClocks() {
     const now=performance.now();
     if (!match || ended) return;
-    if (match.tick(now)) return conclude(0);
+    if (!network && match.tick(now)) return conclude(0);
     refreshClocks();
     scheduleClock();
   }
   function scheduleClock() {
     clearTimeout(ticker);
-    if (!match.local || settings.time==null || ended) return;
+    if (settings.time==null || ended || network && !network.ready) return;
     const left=match.remaining(match.pos.turn,performance.now());
     // Re-arm on a turn change and at the next displayed second.
-    ticker=setTimeout(pollClocks,left===0 ? 0 : (left%1000 || 1000)+1);
+    if (left || !network) ticker=setTimeout(pollClocks,left===0 ? 0 : (left%1000 || 1000)+1);
   }
   function later(fn,delay) {
     const id=setTimeout(()=>{timers.delete(id);fn()},delay);
@@ -195,7 +247,15 @@ function createGame(lobby,sound,onExit) {
     const local=options.local ?? !!options.secondArmy;
     checkpoint();
     reset();
-    settings=options;
+    // The first game uses the preview. A rematch draws a fresh random army.
+    settings=options.randomBotArmy ? {...options,botArmy:null} : options;
+    network=options.network || null;
+    sending=false;
+    arena.inert=false;
+    lobby.classList.toggle('wifi-game',!!network);
+    lobby.classList.toggle('no-analysis',!!network && !options.analysis);
+    rematch.disabled=ok.disabled=false;
+    rematch.querySelector('span').textContent='Реванш';
     reviewing=ended=false;
     if (entering) {
       for (const cell of preview.querySelectorAll('.formation,.soldier')) {
@@ -203,7 +263,7 @@ function createGame(lobby,sound,onExit) {
       }
       previewLabel=preview.getAttribute('aria-label');
       preview.setAttribute('role','group');
-      const name=local?'Партия с другом':'Партия с ботом';
+      const name=local || network?'Партия с другом':'Партия с ботом';
       preview.setAttribute('aria-label',name);
       room.setAttribute('aria-label',name);
       preview.append(arena);
@@ -214,28 +274,34 @@ function createGame(lobby,sound,onExit) {
       lobby.classList.add('in-game');
     }
     lobby.classList.toggle('local-game',local);
-    const theme=local?null:botLevels[options.level-1];
-    $('.rival-level').textContent=local?'':theme.name+' · '+options.level+'/10';
-    $('.opponent strong').textContent=local?'Чёрные':'Meowing Balls';
+    const theme=local || network?null:botLevels[options.level-1];
+    $('.rival-level').textContent=theme?theme.name+' · '+options.level+'/10':'';
+    if (network) avatar.replaceWith(friendIcon);
+    else friendIcon.replaceWith(avatar);
+    $('.opponent strong').textContent=network?(options.online?'Соперник':'Друг'):local?'Чёрные':'Meowing Balls';
     $('.player strong').textContent=local?'Белые':'Вы · '+(options.side==='black'?'чёрные':'белые');
     room.dataset.color=options.side;
-    $('.opponent .taken').setAttribute('aria-label',local?'Взято чёрными':'Взято ботом');
+    $('.opponent .taken').setAttribute('aria-label',network?'Взято другом':local?'Взято чёрными':'Взято ботом');
     $('.player .taken').setAttribute('aria-label',local?'Взято белыми':'Взято вами');
     for (const identity of room.querySelectorAll('.identity')) {
       identity.querySelector('time')?.remove();
-      if (local && options.time!=null) identity.prepend(document.createElement('time'));
+      if ((local || network) && options.time!=null) identity.prepend(document.createElement('time'));
     }
-    best.hidden=local;
+    best.hidden=local || !!network;
+    undo.hidden=redo.hidden=restart.hidden=!!network;
     room.style.setProperty('--rival',theme?.ink ?? '#183753');
     sheet.scrollTop=0;
     match=restored ?? createMatch(rules,options,performance.now(),options.initial);
+    match.wifi=!!network;
     id??=crypto.randomUUID?.()??Date.now()+'-'+Math.random();
     if(window.demoLog){
+      window.demoLog.emit('network',options.online?'online':network?'room':'local');
       const initial=match.log[0]?.before.pos??match.pos;
       window.demoLog.start(rules.toFEN(initial),match.human,local,options.level,options.time,!!restored,id,
         match.log.map(e=>rules.moveToUci(e.move)),demoClocks());
     }
     saveGame=window.replayView?()=>{}:gameArchive.track(match,options,id);
+    if (options.online && network.ready) saveGame();
     seats={[match.human]:$('.player'),[match.bot]:$('.opponent')};
     armyReady=performance.now()+board.load(match,!entering,match.log.at(-1)?.move)+35;
     rebuildScores();
@@ -246,6 +312,12 @@ function createGame(lobby,sound,onExit) {
     if (!ended) connect();
   }
   function leave() {
+    if (network && !ended && network.ready) {
+      match.remoteEnd('resign',match.human==='w'?'0-1':'1-0',performance.now());
+      saveGame();
+    }
+    network?.leave();
+    network=null;
     window.demoLog?.emit('leave','menu');
     checkpoint();
     reset();
@@ -254,7 +326,7 @@ function createGame(lobby,sound,onExit) {
     preview.setAttribute('role','img');
     preview.setAttribute('aria-label',previewLabel);
     board.retire(preview.querySelector('.formation'));
-    lobby.classList.remove('in-game','local-game');
+    lobby.classList.remove('in-game','local-game','wifi-game','no-analysis');
     match=null;
     onExit();
     leaving=setTimeout(()=>{
@@ -270,9 +342,9 @@ function createGame(lobby,sound,onExit) {
     board.suggest(null);
   }
   function controls() {
-    best.disabled=past!==null || ended || match.pos.turn!==match.human;
-    undo.disabled=past!==null || !match.canUndo;
-    redo.disabled=past!==null || !match.canRedo;
+    best.disabled=!!network || past!==null || ended || match.pos.turn!==match.human;
+    undo.disabled=!!network || past!==null || !match.canUndo;
+    redo.disabled=!!network || past!==null || !match.canRedo;
   }
   best.onclick=()=>{
     if (best.getAttribute('aria-pressed')==='true') return clearHint();
@@ -314,6 +386,7 @@ function createGame(lobby,sound,onExit) {
     } catch { unavailable(); }
   };
   function travel(reverse) {
+    if (network) return;
     if (reverse?!match.canUndo:!match.canRedo) return;
     const now=performance.now();
     reset(true);
@@ -328,7 +401,7 @@ function createGame(lobby,sound,onExit) {
     if (!ended) connect();
   }
   function rebuildScores(impact=0) {
-    marks??=createMoveMarks(rules,arena,match.human,saveGame);
+    if (!network || settings.analysis) marks??=createMoveMarks(rules,arena,match.human,saveGame);
     sheet.replaceChildren();
     cells.length=0;
     for (const seat of Object.values(seats)) seat.querySelector('.taken').replaceChildren();
@@ -337,7 +410,7 @@ function createGame(lobby,sound,onExit) {
       record(entry);
       if (move.captured && move.captured[0]!==before.pos.turn) capture(before.pos.turn,move.captured,false);
     }
-    marks.select(match.log.length,match,impact);
+    marks?.select(match.log.length,match,impact);
     scroll();
   }
   undo.onclick=()=>travel(true);
@@ -351,7 +424,7 @@ function createGame(lobby,sound,onExit) {
   }
 
   function connect() {
-    if (match.local) return;
+    if (match.local || network) return;
     try {
       const current=worker=startMeowing();
       current.onerror=()=>{if (worker===current) failed()};
@@ -386,14 +459,14 @@ function createGame(lobby,sound,onExit) {
     const mine=match.pos.turn===match.human;
     turn.classList.toggle('danger',check);
     for (const [side,seat] of Object.entries(seats)) seat.classList.toggle('active-side',past===null && side===match.pos.turn);
-    const label=match.local?(match.pos.turn==='w'?'Ход белых':'Ход чёрных'):mine?'Ваш ход':'Бот думает';
+    const label=match.local?(match.pos.turn==='w'?'Ход белых':'Ход чёрных'):mine?'Ваш ход':network?(network.online?'Ход соперника':'Ход друга'):'Бот думает';
     turn.textContent=check?'Шах · '+label:past!==null?'Сейчас '+label.toLowerCase():label;
     room.classList.toggle('thinking',!match.local && !mine);
   }
   document.addEventListener('visibilitychange',()=>{
     room.classList.toggle('asleep',document.hidden);
     if (document.hidden) checkpoint();
-    else if (match?.local && settings.time!=null) pollClocks();
+    else if (match && settings.time!=null) pollClocks();
   });
   addEventListener('pagehide',checkpoint);
 
@@ -425,13 +498,13 @@ function createGame(lobby,sound,onExit) {
       }
     };
     sheet.append(cell);
-    marks.add(entry,pos,cell);
+    marks?.add(entry,pos,cell);
   }
   function scroll(smooth=false) {
     const cell=past===null?null:cells[past-1];
     const left=cell ? cell.offsetLeft+(cell.offsetWidth-sheet.clientWidth)/2 : sheet.scrollWidth;
     const top=cell ? cell.offsetTop+(cell.offsetHeight-sheet.clientHeight)/2 : sheet.scrollHeight;
-    sheet.scrollTo({left:motion.phone.matches?left:0,top:motion.phone.matches?0:top,
+    sheet.scrollTo({left:!motion.wide.matches?left:0,top:!motion.wide.matches?0:top,
       behavior:smooth && !reducedMotion.matches?'smooth':'instant'});
   }
   new ResizeObserver(()=>scroll()).observe(sheet);
@@ -443,8 +516,22 @@ function createGame(lobby,sound,onExit) {
     if (animate) icon.className='caught';
     seats[side].querySelector('.taken').append(icon);
   }
-  function submit(move,dragged) {
+  function submit(move,dragged,confirmed=false) {
     if (ended) return;
+    if (network && !confirmed) {
+      if (!network.ready) return;
+      if (sending || match.pos.turn!==match.human) return;
+      sending=true;
+      arena.inert=true;
+      const current=match;
+      network.send('move',{ply:match.log.length,uci:rules.moveToUci(move)}).finally(()=>{
+        if (current!==match) return;
+        sending=false;
+        arena.inert=past!==null;
+        if (match.pos.turn===match.human && !ended) board.cancel();
+      });
+      return;
+    }
     const before=match.pos;
     const decided=performance.now();
     const san=match.play(move,decided);
@@ -453,7 +540,7 @@ function createGame(lobby,sound,onExit) {
     window.demoLog?.move(rules.moveToUci(move),san,before.turn,!match.local&&before.turn===match.bot,dragged,demoClocks(),decided);
     const impact=past===null?board.play(before,move,dragged):0;
     record(match.log.at(-1));
-    if (past===null) marks.select(match.log.length,match,impact);
+    if (past===null) marks?.select(match.log.length,match,impact);
     const check=rules.inCheck(match.pos);
     showTurn(impact,check);
     scroll(true);
@@ -464,10 +551,7 @@ function createGame(lobby,sound,onExit) {
     if (move.eat || move.enter) later(()=>sound('gulp'),impact-120);
     if (type==='U') sound('jelly');
     if (move.launch) sound('ignite');
-    if (build) {
-      sound('fall');
-      if (before.firstWall?.[before.turn]!=null) later(()=>sound('pop'),155);
-    }
+    if (build) sound('fall');
     later(()=>{
       if (move.captured && move.captured[0]!==before.turn) capture(before.turn,move.captured);
       if (move.merge) sound('merge',before.turn,rules.birdLevel(before.board[move.from])+1);
@@ -478,7 +562,7 @@ function createGame(lobby,sound,onExit) {
       else if (!move.enter && !move.eat && (!check || move.promo)) sound(move.promo?'promo':move.captured?'take':move.castle?'castle':'move',before.turn);
       if (check && !move.promo) sound('check',before.turn);
     },impact);
-    if (!ended && !match.local && match.pos.turn===match.bot) think(move.via!=null?810:move.launch ? 940 : build ? 880 : move.merge ? impact+245 : 510);
+    if (!ended && !network && !match.local && match.pos.turn===match.bot) think(move.via!=null?810:move.launch ? 940 : build ? 880 : move.merge ? impact+245 : 510);
   }
 
   // A tap on a destination opens the dialog on pointerup. Chrome may then
@@ -495,7 +579,10 @@ function createGame(lobby,sound,onExit) {
   function modal(kind,title,description,yes,accept,no,cancel) {
     window.demoLog?.emit('modal',kind);
     pressedInDialog=false;
+    ok.disabled=false;
     dialog.dataset.kind=kind;
+    if (kind==='result') dialog.dataset.outcome=outcome()[0];
+    else delete dialog.dataset.outcome;
     resign.hidden=kind!=='exit';
     $('dialog h2').textContent=title;
     $('dialog p').textContent=description;
@@ -579,7 +666,14 @@ function createGame(lobby,sound,onExit) {
     loss.inert=false;
     rematch.focus({preventScroll:true});
   }
-  rematch.onclick=()=>start(settings);
+  function again(){
+    if (!network) return start(settings);
+    if (network.online) return leave();
+    if (rematch.disabled) return;
+    network.send('again');
+    result();
+  }
+  rematch.onclick=again;
   $('.to-menu').onclick=leave;
   $('.history').onclick=()=>hideLoss(true);
   summary.onclick=result;
@@ -591,8 +685,9 @@ function createGame(lobby,sound,onExit) {
       return;
     }
     const {reason}=match.status;
-    const description=gameReason(reason,match.local,match.pos.turn);
-    modal('result',outcome()[1],description,'Реванш',()=>start(settings),'В меню',leave);
+    const description=network && reason==='resign'?(outcome()[0]==='win'?(network.online?'Соперник сдался':'Друг сдался'):'Вы сдались'):gameReason(reason,match.local,match.pos.turn);
+    modal('result',outcome()[1],description,rematch.querySelector('span').textContent,again,'В меню',leave);
+    ok.disabled=rematch.disabled;
     positionMateTip();
   }
   function conclude(impact) {
@@ -619,16 +714,20 @@ function createGame(lobby,sound,onExit) {
   function requestEnd() {
     if (ended) return result();
     board.cancel();
+    if (network) return modal('exit',network.online?'Выйти из партии?':'Выйти из комнаты?',network.online?'Выход засчитается как поражение.':'Выход засчитается как сдача партии.',
+      'Выйти в меню',leave,'К партии',()=>board.focus());
     modal('exit','Выйти в меню?',match.log.length?'Продолжить можно в истории.':'Без ходов партия не сохранится.',
       'В меню',leave,'К партии',()=>board.focus());
   }
   resign.onclick=()=>{
     dialog.close();
+    if (network) return network.send('resign');
     match.resign(performance.now());
     conclude(0);
   };
   tools.querySelector('.exit').onclick=()=>ended?leave():requestEnd();
-  tools.querySelector('.restart').onclick=()=>{
+  restart.onclick=()=>{
+    if (network) return;
     board.cancel();
     if (ended || !match.history.length) return start(settings);
     const message=match.local?'Та же расстановка и время.':
@@ -658,7 +757,7 @@ function createGame(lobby,sound,onExit) {
       }
       record(match.log.at(-1));
       if(move.captured&&move.captured[0]!==before.turn)capture(before.turn,move.captured,false);
-      marks.select(match.log.length,match);scroll();renderTurn();controls();
+      marks?.select(match.log.length,match);scroll();renderTurn();controls();
     },
     result(reason){turn.textContent=gameReason(reason,match.local,match.pos.turn)||'Партия завершена';board.stop()},
     clocks(values,elapsed){
@@ -670,7 +769,9 @@ function createGame(lobby,sound,onExit) {
       }
     }
   });
-  return {start,resume,get active(){return !!match},escape(event){
+  return {start,resume,syncRoom,networkStatus,networkClosed,
+    closeUnstartedRoom(channel){if (network===channel && !channel.ready) leave()},
+    get active(){return !!match},escape(event){
     if (ability.matches(':popover-open')) return true;
     if (dialog.open && dialog.classList.contains('mate-result')) {
       event.preventDefault();

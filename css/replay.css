@@ -29,3 +29,4 @@
 #demo-access{position:fixed;bottom:max(5px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:1px solid #aac0da77;border-radius:13px;font-size:11px;font-weight:700;padding:4px 12px;line-height:16px;background:#f5faffda;cursor:pointer;z-index:20}
 #demo-access[data-on=true]{color:#116251}
 main.in-menu ~ #demo-access,html.locked #demo-access{display:none}
+

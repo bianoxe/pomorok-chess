@@ -9,7 +9,6 @@ function createFreeBoard(root,rules,done,editor) {
   const $=s=>panel.querySelector(s);
   const cards=[...panel.querySelectorAll('.piece-card')];
   const deck=$('.deck');
-  const chicken=$('[data-piece=chicken]'), chickenTip=chicken.title;
   let active=false;
   const grid=document.createElement('div');
   grid.className='layout-grid';
@@ -93,7 +92,7 @@ function createFreeBoard(root,rules,done,editor) {
     }
     layout=next;
     validation=undefined;
-    try {localStorage.setItem(key,JSON.stringify(layout));unsaved=false}
+    try {localStorage.setItem(key,JSON.stringify(layout));globalThis.playerProfile?.change(key);unsaved=false}
     catch {unsaved=true}
     refresh();
   }
@@ -242,9 +241,6 @@ function createFreeBoard(root,rules,done,editor) {
       markColor(+black);
       $('.categories button').click();
       for (const card of cards) card.classList.remove('equipped');
-      chicken.disabled=false;
-      chicken.title=chickenTip.slice(chickenTip.indexOf('.')+2);
-      chicken.setAttribute('aria-description',chicken.title);
       $('.brick-rule').hidden=true;
       $('.budget-track').setAttribute('aria-hidden','true');
       refresh();
@@ -259,8 +255,6 @@ function createFreeBoard(root,rules,done,editor) {
         card.setAttribute('aria-pressed','false');
         card.querySelector('.piece-art img').src=pieceArt('w',card.dataset.piece);
       }
-      chicken.title=chickenTip;
-      chicken.setAttribute('aria-description',chickenTip);
       $('.budget-track').removeAttribute('aria-hidden');
     },
     escape(){

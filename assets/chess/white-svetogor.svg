@@ -18,7 +18,12 @@
  <path fill="#e89321" stroke="none" d="M134 101Q177 104 185 108V129L134 123Z"/>
  <path stroke="#fff09c" stroke-width="5" d="M62 109L94 105"/>
  <path stroke-width="9" d="M70 119h.1M87 116h.1M153 116h.1M170 119h.1"/>
- <path fill="#ffbf28" d="M105 115L111 153L120 162L129 153L135 115Z" stroke-width="7"/>
- <path fill="#168cdc" d="M120 93L137 111L120 130L103 111Z" stroke-width="7"/>
- <path fill="#74e6ff" stroke="none" d="M120 98L132 111H108Z"/>
+ <path fill="#221b2d" d="M70 131Q120 118 170 131L161 159Q120 182 79 159Z" stroke-width="6"/>
+ <path fill="#fff8df" stroke-width="5" d="M75 132L95 128L87 165ZM165 132L145 128L153 165Z"/>
+ <path fill="#ff8622" stroke="none" d="M93 157Q120 137 147 157Q120 170 93 157Z"/>
+ <path fill="#ffbd26" d="M120 78L145 107L120 144L95 107Z" stroke-width="7"/>
+ <path fill="#ea5017" d="M120 91L133 108L120 130L107 108Z" stroke="none"/>
+ <path fill="#fffbc8" stroke="none" d="M120 94L127 107L120 117L113 107Z"/>
+ <path fill="#ffc435" stroke-width="6" d="M101 55L96 24L111 33L120 12L129 33L144 24L139 55Q120 48 101 55Z"/>
+ <path d="M111 42H129" stroke="#fff7be" stroke-width="5"/>
 </svg>

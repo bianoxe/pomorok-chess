@@ -1,0 +1,214 @@
+.lobby:not(.in-game) :is([data-play-page=albums],[data-play-page=picker],[data-play-page=army],[data-play-page=chapter]) .play-albums {display:grid}
+.play-albums,.play-picker {
+  position:absolute;inset:0 0 auto;height:calc(100dvh - var(--dock));isolation:isolate;overflow:clip;z-index:2;
+  padding:var(--head) var(--pad) 0;place-items:center;
+}
+.album-sky {background:linear-gradient(#9cd4ff,#e6f5ff 35%,#c3e5ff 78%,#edfaff 92%)}
+.play-albums[inert] {visibility:hidden;pointer-events:none}
+.show-nav [data-play-page="albums"] .play-albums {visibility:visible}
+.album-sky,.album-sky::before,.album-sky::after,:is(.play-albums,.play-picker)::after {
+  position:absolute;inset:0;pointer-events:none;z-index:-1;
+}
+.album-sky svg {position:absolute;width:100%;max-height:16dvh;top:var(--safe)}
+.album-sky::before,.album-sky::after,:is(.play-albums,.play-picker)::after {content:""}
+.album-sky::before {
+  inset:auto -5% 6%;height:min(41%,66vw);
+  mask-image:linear-gradient(black 65%,transparent);
+  background:url("../assets/menu/range.svg") center/100% 100% no-repeat;
+}
+.album-sky::after {
+  inset:auto -15% 0;height:min(25%,36vw);
+  background:url("../assets/menu/foothills.svg") center/100% 100% no-repeat;
+}
+:is(.play-albums,.play-picker)::after {
+  inset:auto -40% -2%;height:13%;transform-origin:center bottom;
+  transform:perspective(180px) rotateX(55deg) scaleY(1.9);
+  background:conic-gradient(#cbe5fc 25%,#e6f4ff 0 50%,#cbe5fc 0 75%,#e6f4ff 0) 50% 100%/23% 100%;
+  mask-image:linear-gradient(transparent,#000 80%);
+}
+.album-grid {
+  width:min(var(--page),calc((100dvh - var(--dock) - var(--head) - 24px) * .825));
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));container-type:inline-size;
+  column-gap:6%;row-gap:min(8.6vw,7dvh,46px);
+  padding-bottom:clamp(20px,5dvh,50px);
+}
+.album-grid h2 {
+  display:flex;grid-column:1/-1;justify-content:center;align-items:center;
+  gap:.2em;color:#132f54;font-size:9.65cqw;line-height:1.1;letter-spacing:-.04em;
+  font-weight:800;margin-bottom:clamp(4px,1.6dvh,22px);text-shadow:0 2px #fff;
+}
+.album-grid h2 b {color:#2164c6}
+.album-grid h2 svg {width:1.34em;filter:drop-shadow(0 2px 0 white)}
+.album {
+  position:relative;width:100%;aspect-ratio:1;border-radius:6cqw;
+}
+/* The hit area stays put. Only its illustrated cover rides the wave. */
+.album-cover {
+  display:flex;align-items:center;justify-content:center;
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
+  border-radius:6cqw;color:var(--letter);
+  background:linear-gradient(145deg,var(--light),var(--base) 75%);
+  box-shadow:0 1.25cqw 0 var(--edge-color),0 3cqw 4cqw -1.6cqw #173d6973;
+}
+.album-cover::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 2px var(--edge-color),inset 0 5px 0 #ffffff80;
+}
+.album strong {
+  position:absolute;bottom:7%;font-size:5.45cqw;
+  line-height:1.22;letter-spacing:-.035em;font-weight:800;white-space:nowrap;
+}
+.album-start {--light:#adffdb;--base:#51e8b1;--letter:#0b433f;--edge-color:#149276}
+.album-progress {--light:#d5baff;--base:#b497fa;--letter:#301e62;--edge-color:#7150c0}
+.album-scene {
+  position:absolute;inset:0 0 26%;overflow:hidden;
+  border-radius:0 0 50% 50% / 0 0 9% 9%;
+}
+.album-scene svg {display:block;width:100%;height:100%}
+.duel-rays {position:absolute;inset:0}
+.album-scene img {
+  position:absolute;bottom:11%;width:52%;transform-origin:50% 92%;
+  filter:drop-shadow(0 1cqw 0 #05394930);
+}
+.duel-white {left:-2%;scale:-1 1;rotate:6deg}
+.duel-black {right:-2%;rotate:-6deg}
+.album-scene .duel-flash {
+  position:absolute;left:41%;top:10%;width:18%;height:auto;
+  filter:drop-shadow(0 .7cqw 0 #2d624839);
+}
+.cup-scene {background:linear-gradient(165deg,#b49aff,#9364e7)}
+.album-cup,.cup-stars {transform-origin:90px 100px}
+.cup-stars {transform-origin:90px 60px}
+.album-army {
+  grid-column:1/-1;aspect-ratio:2.85;justify-content:flex-start;
+  --light:#fff1ab;--base:#ffbd54;--edge-color:#cd7724;--letter:#592f14;
+}
+.album-army .album-cover {justify-content:flex-start}
+.album-army .album-cover::before {
+  content:"";position:absolute;inset:0;
+  background:repeating-conic-gradient(from 7deg at 75% 96%,#fff5bd66 0 9deg,transparent 9deg 24deg);
+  mask-image:linear-gradient(90deg,transparent 28%,black 67%);
+}
+.album-army strong {position:relative;bottom:auto;margin-left:5%;font-size:6.15cqw}
+.army-cast {position:absolute;inset:0 1% 0 auto;width:54%}
+.army-cast img {
+  position:absolute;bottom:1%;width:51%;transform-origin:50% 90%;
+  filter:drop-shadow(0 1cqw .35cqw #7e460649);
+}
+.army-cast img:first-child {left:0;rotate:-12deg}
+.army-cast img:nth-child(2) {right:0;rotate:12deg}
+.army-cast img:last-child {left:17%;width:66%;bottom:-4%}
+
+@scope (:root[data-motion="reduced"]) {
+  :is(.album-start,[data-opponent=bot]) .album-cover {rotate:-3deg;translate:0 -1cqw}
+  :is(.album-progress,[data-opponent=friend]) .album-cover {rotate:2.7deg;translate:0 1cqw}
+  :is(.album-army,[data-opponent=online]) .album-cover {rotate:-1deg}
+}
+
+@scope (:root[data-motion="full"]) {
+  /* Independent tracks keep the current bob and tilt when a tap interrupts a return. */
+  .album-start,[data-opponent=bot] {
+    --crest:-3.4cqw;--trough:1.1cqw;--lean:-4.4deg;--turn:-1.3deg;
+    --swell:3.85s;--roll:5.4s;--phase:-.5s;--delay:20ms;
+    --away:translate(-68%,-20%) rotate(-16deg) scale(.82);
+  }
+  .album-progress,[data-opponent=friend] {
+    --crest:-1.2cqw;--trough:3.1cqw;--lean:1.2deg;--turn:4.3deg;
+    --swell:4.3s;--roll:5.9s;--phase:-2.35s;--delay:65ms;
+    --away:translate(68%,-17%) rotate(16deg) scale(.82);
+  }
+  .album-army,[data-opponent=online] {
+    --crest:-1.1cqw;--trough:2.4cqw;--lean:-1.9deg;--turn:1.25deg;
+    --swell:4.7s;--roll:6.35s;--phase:-1.4s;--delay:105ms;
+    --away:translate(0,78%) rotate(-5deg) scale(.88);
+  }
+  .album-cover {
+    animation:album-swell var(--swell) ease-in-out var(--phase) infinite,
+              album-roll var(--roll) ease-in-out var(--phase) infinite;
+    transition:transform .57s cubic-bezier(.18,.86,.22,1) var(--delay),
+               opacity .28s ease-out var(--delay),scale .23s var(--ease);
+  }
+  @keyframes album-swell {
+    0%,100% {translate:0 var(--crest)}
+    50% {translate:0 var(--trough)}
+  }
+  @keyframes album-roll {
+    0%,100% {rotate:var(--lean)}
+    50% {rotate:var(--turn)}
+  }
+  :is(.play-albums,.play-picker)[inert] .album-cover {animation-play-state:paused}
+  .lobby .game-setup .album:active {scale:1}
+  .album:active .album-cover {scale:.935;transition-duration:.1s;transition-delay:0s}
+  .album-grid h2 {transition:transform .46s var(--ease),opacity .32s ease-out}
+  /* On Back the board is already hidden. Paint the full sky immediately. */
+  /* The chosen cover lifts towards the player while the others fan out.
+     CSS reverses these transitions from their current position on Back. */
+  .game-setup:is([data-play-page="picker"],[data-play-page="army"],[data-play-page="chapter"]) .play-albums {
+    z-index:4;transition:visibility 0s .45s;
+    & .album-sky,&::after {opacity:0;transition:opacity .31s ease-in-out .07s}
+    & h2 {opacity:0;transform:translateY(-65%);transition:opacity .2s,transform .33s ease-in}
+    & .album-cover {
+      opacity:0;transform:var(--away);
+      transition:transform .38s cubic-bezier(.36,0,.58,1),opacity .24s ease-in,scale .16s ease-out;
+    }
+  }
+  /* Both menus share the same wordmark. Keep it still during the handoff. */
+  .game-setup[data-play-page="picker"] .play-albums h2 {opacity:1;transform:none;transition:none}
+  [data-play-page="picker"] .album-start {--away:translate(28%,11%) rotate(5deg) scale(1.42)}
+  [data-play-page="chapter"] .album-progress {--away:translate(-30%,12%) rotate(-6deg) scale(1.48)}
+  [data-play-page="army"] .album-army {--away:translate(0,-28%) rotate(2deg) scale(1.32)}
+  .game-setup[data-play-page="picker"] .play-albums .album-start,
+  .game-setup[data-play-page="chapter"] .play-albums .album-progress,
+  .game-setup[data-play-page="army"] .play-albums .album-army {
+    z-index:1;
+    & .album-cover {
+      transition:transform .44s cubic-bezier(.28,.05,.38,1),opacity .23s ease-in-out .16s,scale .15s ease-out;
+    }
+  }
+  @starting-style {
+    [data-play-page="albums"] .play-albums .album-cover,
+    [data-play-page="picker"] .play-picker .album-cover {
+      opacity:0;transform:translateY(12%) rotate(var(--lean)) scale(.91);
+    }
+  }
+  .album-scene img,.army-cast img,.duel-flash {transition:transform .18s var(--ease)}
+  .album-start:active img {transform:translateX(-10%) rotate(-7deg)}
+  .album-start:active .duel-flash {transform:scale(1.28)}
+  .album-army:active .army-cast img {transform:translateY(-9%)}
+  .album-army:active .army-cast img:last-child {transform:translateY(6%)}
+  .album-start img {animation:knights-meet .6s .06s var(--ease) backwards}
+  .duel-flash {animation:duel-strike .4s .2s var(--ease) backwards}
+  .album-cup {animation:cup-arrive .63s .12s var(--ease) backwards}
+  .cup-stars {animation:cup-spark .55s .32s ease-out backwards}
+  [data-play-page="chapter"] .album-cup {
+    animation:cup-arrive .63s .12s var(--ease) backwards,cup-salute .48s ease-out;
+  }
+  [data-play-page="chapter"] .cup-stars {
+    animation:cup-spark .55s .32s ease-out backwards,cup-burst .5s ease-out;
+  }
+  .army-cast img {animation:take-place .48s .22s var(--ease) backwards}
+  .army-cast img:nth-child(2) {animation-delay:.32s}
+  .army-cast img:last-child {animation-delay:.42s}
+  @keyframes knights-meet {
+    from {transform:translateX(45%) rotate(15deg)}
+    52% {transform:translateX(-7%) rotate(-4deg)}
+  }
+  @keyframes duel-strike {
+    from {transform:translateY(-60%) scale(.1);opacity:0}
+    46% {transform:scale(1.18)}
+  }
+  @keyframes cup-arrive {
+    from {transform:translateY(40px) scale(.68);opacity:0}
+    56% {transform:translateY(-5px) rotate(-6deg)}
+  }
+  @keyframes cup-spark {from {transform:scale(.65);opacity:0}}
+  @keyframes cup-salute {
+    36% {transform:translateY(-9px) rotate(10deg)}
+    75% {transform:rotate(-5deg)}
+  }
+  @keyframes cup-burst {42% {transform:scale(1.17)}}
+  @keyframes take-place {
+    from {transform:translateY(72%) rotate(12deg)}
+    65% {transform:translateY(-5%)}
+  }
+}

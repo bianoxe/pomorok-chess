@@ -11,7 +11,7 @@ function createGameSound(context) {
   const voices=new Set();
   crow.preservesPitch=false;
   document.addEventListener('visibilitychange',()=>{if (document.hidden) crow.pause()});
-  return (kind,side,level)=>{
+  return (kind,side,level,gain=1)=>{
     if (kind==='silence') {
       crow.pause();
       for (const source of voices) source.stop();
@@ -52,7 +52,7 @@ function createGameSound(context) {
       voice.frequency.setValueAtTime(pitch*bend,t);
       voice.frequency.exponentialRampToValueAtTime(pitch,t+.024);
       env.gain.setValueAtTime(0,t);
-      env.gain.linearRampToValueAtTime(level*1.65,t+.0025);
+      env.gain.linearRampToValueAtTime(level*1.65*gain,t+.0025);
       env.gain.exponentialRampToValueAtTime(.0001,t+duration);
       voice.connect(env).connect(audio.destination);
       voices.add(voice);
@@ -78,7 +78,7 @@ function createGameSound(context) {
       filter.frequency.setValueAtTime(from,start);
       filter.frequency.exponentialRampToValueAtTime(to,start+duration);
       env.gain.setValueAtTime(0,start);
-      env.gain.linearRampToValueAtTime(volume,start+duration*.24);
+      env.gain.linearRampToValueAtTime(volume*gain,start+duration*.24);
       env.gain.exponentialRampToValueAtTime(.001,start+duration);
       source.connect(filter).connect(env).connect(audio.destination);
       voices.add(source);

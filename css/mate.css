@@ -57,10 +57,22 @@
 .mate-result .decision button {font-weight:750}
 .mate-result .decision>p:first-of-type {color:#ae1933;font-weight:800;margin:0}
 .mate-result .decision .mate-tip {font-size:clamp(13px,1.12vw,18px)}
+.in-game .game-dialog[data-outcome] .decision h2 {
+  font-size:clamp(24px,2.4vw,40px);font-weight:800;color:#066347;
+}
+.in-game .game-dialog[data-outcome=draw] .decision h2 {color:#80520a}
+.in-game .loss-panel h2 {color:#9b1d39}
 @container (max-height:310px) {
   .loss-panel .mate-tip {display:none}
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
+  @container (max-height:160px) {
+    .in-game .loss-panel h2 {font-size:clamp(18px,6cqw,23px)}
+  }
+  @container (max-height:78px) {
+    .lobby.in-game .loss-panel .loss-actions button {min-height:clamp(34px,100cqh - 32px,44px)}
+    .in-game .loss-panel h2 {font-size:18px;line-height:1.05}
+  }
   .in-game .scores .mate-tip {
     visibility:visible;position:absolute;top:calc(var(--above-board,var(--rim)) - 55px);
     left:var(--pad);width:var(--page);height:48px;display:grid;place-items:center;padding-inline:8px;
@@ -79,13 +91,20 @@
     display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;
     padding:4px 6px;gap:5px;
   }
-  .in-game .mate-result .decision h2 {grid-column:1/-1;font-size:clamp(15px,4.2vw,20px)}
+  .in-game .mate-result[data-outcome] .decision h2 {
+    grid-column:1/-1;font-size:clamp(19px,min(6.4vw,3.2dvh),28px);
+  }
   .in-game .mate-result .decision p {display:none}
   .in-game .mate-result .decision button {
     min-height:clamp(34px,var(--rim) - var(--bar) - var(--foot) - 46px,48px);
     font-size:clamp(13px,3.7vw,16px);border-radius:12px;line-height:1.12;
   }
   .in-game .mate-result .decision .inspect {background:#edf4ff}
+  @media (max-height:700px) {
+    .in-game .loss-panel:not([inert]),.in-game .mate-result {margin-block:0}
+    .in-game .mate-result .decision {padding-block:0;row-gap:2px}
+    .in-game .mate-result .decision button {min-height:36px}
+  }
 }
 @scope (:root[data-motion="full"]) {
   .mate-map {animation:mate-in .2s ease-out var(--arrival) backwards}

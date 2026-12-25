@@ -2,10 +2,10 @@
 
 // Give each recorded line a stable filename. Editing or moving one exercise
 // doesn't change the recordings for the rest of the library.
-function practiceClip(text) {
+function practiceClip(text,island=false) {
   let id=2166136261;
   for(const ch of text) id=Math.imul(id^ch.charCodeAt(0),16777619);
-  return 'assets/sound/practice/'+(id>>>0).toString(36)+'.mp3';
+  return (island?'assets/sound/island/practice/':'assets/sound/practice/')+(id>>>0).toString(36)+'.mp3';
 }
 
 function createPracticeVoice(root) {
@@ -13,7 +13,11 @@ function createPracticeVoice(root) {
   // the following reply and result. Works from the local file and LAN server.
   const player=new Audio();
   const completed='Урок пройден!';
-  let current='',muted=false,busy=false,serial=0,timer;
+  let current='',currentIsland=false,muted=false,busy=false,serial=0,timer;
+  function prepare(text,island) {
+    player.preload='auto';
+    player.src=practiceClip(text.replaceAll('*','').trim(),island);
+  }
   function stop() {
     ++serial;
     clearTimeout(timer);
@@ -23,11 +27,12 @@ function createPracticeVoice(root) {
     current='';
     root.classList.remove('reading-task');
   }
-  function speak(text) {
+  function speak(text,island=false) {
     const line=text.replaceAll('*','').trim();
-    if(busy && current===line) return;
+    if(busy && current===line && currentIsland===island) return;
     stop();
     current=line;
+    currentIsland=island;
     if(!line || muted || document.hidden || root.closest('[hidden],[inert]')) return;
     const queue=line.startsWith(completed+' ')?[completed,line.slice(completed.length+1)]:[line];
     function next() {
@@ -36,7 +41,9 @@ function createPracticeVoice(root) {
       if(!queue.length) {stop();return}
       busy=true;
       const finish=()=>{if(serial===token) next()};
-      player.src=practiceClip(queue.shift());
+      const src=practiceClip(queue.shift(),island);
+      if(player.getAttribute('src')!==src) player.src=src;
+      else player.currentTime=0;
       player.onended=player.onerror=finish;
       // A blocked or interrupted download must never hold up the lesson.
       timer=setTimeout(()=>{if(serial===token) stop()},3500);
@@ -56,7 +63,7 @@ function createPracticeVoice(root) {
     const line=current;
     stop();
     if(muted) current=line;
-    else if(line) speak(line);
+    else if(line) speak(line,currentIsland);
   }
-  return {speak,stop,mute,get busy(){return busy}};
+  return {prepare,speak,stop,mute,get busy(){return busy}};
 }

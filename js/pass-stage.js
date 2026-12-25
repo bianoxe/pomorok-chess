@@ -24,7 +24,7 @@ function createPassStage(arena,board,rules,reduced) {
     return cached.get(img);
   }
   const sprites={};
-  for (const id of ['wX','wY','wZ','wÆ','bÆ','wК','bК','wР','bР','wD','wW','bB','bI','bT','bE','bW','wJ','wM','wA','bA','wV','wE','wF','wS','bD','wO','wП','wR','wN','wB','wK','bK','bR','bN','bP','wT','wL','wI','wQ','wP','bL','bQ']) {
+  for (const id of ['wÆ','bÆ','wК','bК','wР','bР','wD','wW','bB','bI','bT','bW','wJ','bJ','wM','wS','bD','wO','wП','wR','wN','wB','wK','bK','bR','bN','bP','wT','wL','wI','wQ','wP','bL','bQ']) {
     const img=sprites[id]=new Image();
     img.src=board.image(id);
   }
@@ -146,20 +146,34 @@ function createPassStage(arena,board,rules,reduced) {
       },1-.75*t,(j%2?1:-1)*1.6*t,1-t*t);
     }
   }
-  // Show the landing zone separately from the pieces the engine stunned.
-  function shock(center,age) {
-    if(age<0) return;
-    const p=point(center),f=reduced.matches?1:ease(age*2.3);
-    for(const i of rules.abilityArea('wT',center)) {
-      at(point(i),()=>{
-        ctx.beginPath();ctx.roundRect(-46,-46,92,92,12);
-        paint('#ffbe4d40','#f7ae32',4);
-      },.72+.28*f,0,f);
+  // Draw the engine's actual target squares. Keep the outline aligned while the ripple moves.
+  function shock(center,age,pulse=0) {
+    if (age<0) return;
+    const cells=rules.abilityArea('wT',center);
+    const alpha=reduced.matches?1:ease(age*3);
+    const centerPoint=point(center);
+    for (const cell of cells) {
+      at(point(cell),()=>{
+        ctx.beginPath();
+        ctx.roundRect(-48,-48,96,96,7);
+        paint('#ffbf5552','#ffce6c',3);
+      },1,0,alpha);
     }
-    if(f<1) at(p,()=>{
-      disc([0,0],27+128*f,null,'#ff962f',15);
-      disc([0,0],26+128*f,null,'#fff4a4',7);
-    },1,0,1-f);
+    const wave=pulse || (!reduced.matches && age<.55?clamp(age/.55):0);
+    if (wave<=0 || wave>=1) return;
+    ctx.save();
+    ctx.beginPath();
+    for (const cell of [...cells,center]) {
+      const [x,y]=point(cell);
+      ctx.rect(x-50,y-50,100,100);
+    }
+    ctx.clip();
+    at(centerPoint,()=>{
+      const radius=28+183*ease(wave);
+      disc([0,0],radius,null,'#ffb744',11);
+      disc([0,0],radius,null,'#fff0aa',4);
+    },1,0,Math.sin(Math.PI*wave)*.72);
+    ctx.restore();
   }
   function dizzy(i,age) {
     if(age<0) return;
@@ -192,13 +206,15 @@ function createPassStage(arena,board,rules,reduced) {
   function drawMotion(m,u,id,trailOnly=false,horse=false) {
     const start=point(m.from),end=point(m.to),cross=m.cross!=null;
     const mid=cross?point(m.cross):null;
+    const saw=id==='wП' && !reduced.matches ? motion.sawPose((u-.1)/.55,end[0]-start[0],end[1]-start[1]) : null;
     const wind=Math.sin(Math.PI*clamp(u/.15));
     const f=clamp((u-.13)/.39),g=clamp((u-.52)/.39);
     const p=cross?(u<.52?mix(start,mid,f*f*(2-f)):mix(mid,end,g+g*g*(1-g))):
-      mix(start,end,ease((u-.1)/.55));
+      mix(start,end,saw?.progress??ease((u-.1)/.55));
     const landing=cross?.91:.65;
     const bounce=Math.sin(Math.PI*clamp((u-landing)/.19));
     const angle=Math.atan2(end[1]-start[1],end[0]-start[0]);
+    if(saw) p[1]-=100*saw.lift;
     if (horse && !reduced.matches) p[1]-=48*Math.sin(Math.PI*ease((u-.1)/.55));
     if((id==='wJ'||id==='wM') && !reduced.matches && u>0 && u<.65) {
       const jump=Math.abs((end[0]-start[0])*(end[1]-start[1]))===20000;
@@ -209,6 +225,7 @@ function createPassStage(arena,board,rules,reduced) {
       const stride=Math.sin(Math.PI*ease((u-.1)/.55));
       p[1]-=stride*12;
     }
+    if(trailOnly && saw) return;
     if(trailOnly && id[1]!=='К' && !reduced.matches && u>.14 && u<landing+.16) {
       const len=Math.min(Math.hypot(p[0]-start[0],p[1]-start[1]),170);
       at(p,()=>{
@@ -227,12 +244,12 @@ function createPassStage(arena,board,rules,reduced) {
       const stride=Math.sin(Math.PI*ease((u-.1)/.55));
       p[1]-=stride*10;
       man(id,p,1-morph,(Math.sign(end[0]-start[0])||1)*(.15*stride-.09*wind-.06*bounce),1,bounce*.05);
-    } else if(id==='wП' && k && u>0 && u<landing) {
-      const turn=arc*Math.sign(end[0]-start[0] || end[1]-start[1])*ease(u/landing);
-      // The hub is 16 SVG units above centre, drawn at 96/240 scale.
-      const hub=[p[0],p[1]-6.4];
-      at(hub,()=>man('blade',[0,6.4]),1,turn);
-      man('stand',p);
+    } else if(saw) {
+      // Rotate around the blade axle at 104/240 of the image height.
+      at(p,()=>{
+        at([0,-6.4],()=>man('blade',[0,6.4]),1,arc*saw.turn);
+        man('stand',[0,0]);
+      },saw.scale);
     } else if(morph<1) man(id,p,(1+.05*wind*k)*(1-morph),spin-.09*wind*k,1,(wind*.14+bounce*.1)*k);
     if(m.promo) {
       man(id[0]+m.promo.toUpperCase(),p,morph*(1+.16*Math.sin(Math.PI*morph)));
@@ -240,16 +257,7 @@ function createPassStage(arena,board,rules,reduced) {
     }
     if(cross) {
       const glow=clamp(1-Math.abs(u-.52)*4);
-      if(id==='wП') {
-        const tint=m.captured?gold:green;
-        at(p,()=>{
-          for(const side of [-1,1]) {
-            const y=side*34;
-            line([[-37,y],[24,y]],tint,7);
-            line([[-30,y],[12,y]],'white',3);
-          }
-        },1,angle,glow*k);
-      } else at(p,()=>{
+      at(p,()=>{
         ctx.beginPath();ctx.moveTo(-17,35);ctx.lineTo(-17,10);
         ctx.arc(0,10,17,Math.PI,arc);ctx.lineTo(17,35);
         ctx.shadowBlur=14;ctx.shadowColor=gold;paint('#ffda6477',gold,6);paint(null,'white',2);
@@ -262,9 +270,32 @@ function createPassStage(arena,board,rules,reduced) {
   // Keep the overlay seekable: recompute its animation from the frame time,
   // but calculate the donors and legal moves only once per position.
   const fields=new WeakMap();
+  function quietField([x,y]) {
+    const left=Math.max(4,x-250),top=Math.max(4,y-250);
+    ctx.beginPath();
+    ctx.roundRect(left,top,Math.min(796,x+250)-left,Math.min(796,y+250)-top,17);
+    paint('#8849ff14','#7932d598',5);
+  }
+  function copyBeam(pos,center,amount=1) {
+    const control=jokerArc(pos,center);
+    const along=t=>mix(mix(pos,control,t),mix(control,center,t),t);
+    at([0,0],()=>{
+      const stroke=(offset,color,width)=>{
+        ctx.beginPath();
+        ctx.moveTo(pos[0],pos[1]+offset);
+        ctx.quadraticCurveTo(control[0],control[1]+offset,center[0],center[1]+offset);
+        paint(null,color,width);
+      };
+      stroke(3,'#50209932',17);
+      stroke(0,'#9139ef85',12);
+      stroke(-2,'#edceffb3',4);
+      if(!reduced.matches) disc(along(((clock+.18)%1.65)/1.65),6,'#fff9','#b86aff99',3);
+    },1,0,amount);
+    return along;
+  }
   function jokerField(s,t,u) {
-    if(s.noField && !s.reach) return;
     const m=s.move;
+    if(m?.captured==='wJ' && u>=.49) return;
     let field=fields.get(s);
     if(!field) {
       const from=s.pos.board.lastIndexOf('wJ');
@@ -273,16 +304,38 @@ function createPassStage(arena,board,rules,reduced) {
       const old=rules.jokerDonors(s.pos.board,from);
       const current=m?rules.jokerDonors(s.after.board,to):old;
       const reach=s.reach?rules.legalMoves({...s.pos,turn:'w'}).filter(move=>move.from===from):[];
-      fields.set(s,field={from,to,old,current,reach,donors:[...new Set([...old,...current])]});
+      // In the two-Joker example only the right one is the subject of the lesson.
+      const others=[];
+      s.pos.board.forEach((piece,i)=>{
+        if(i!==from && piece==='wJ') others.push({at:point(i),sources:rules.jokerDonors(s.pos.board,i)});
+      });
+      fields.set(s,field={from,to,old,current,reach,others,donors:[...new Set([...old,...current])]});
     }
     const {from,to,old,current,reach}=field;
     const travel=m?.cross!=null?ease((u-.13)/.78):ease((u-.1)/.55);
     const center=mix(point(from),point(to),travel);
-    const grow=reduced.matches?1:s.grow?ease(t/.83):s.arrival?ease(t/.55):1;
+    const grow=reduced.matches?1:s.grow?ease((t-(s.fieldAt??0))/.83):s.arrival?ease(t/.55):1;
     const purple='#b28bff';
     const [x,y]=center,radius=250*grow;
+    // Keep the full range readable even before the narrated reveal.
+    const gems=new Map();
+    for(const other of field.others) {
+      quietField(other.at);
+      for(const i of other.sources) {
+        copyBeam(point(i),other.at);
+        gems.set(i,[point(i),1]);
+      }
+    }
+    if(s.noField || grow<1) quietField(center);
     const left=Math.max(5,x-radius),top=Math.max(5,y-radius);
     const right=Math.min(795,x+radius),bottom=Math.min(795,y+radius);
+    if(s.study && !s.noField && grow>0) {
+      ctx.beginPath();
+      ctx.rect(0,0,800,800);
+      ctx.rect(left,top,right-left,bottom-top);
+      ctx.fillStyle='rgba(16,34,72,'+(.23*grow)+')';
+      ctx.fill('evenodd');
+    }
     if(!s.noField && grow>0) at([left,top],()=>{
       ctx.beginPath();
       ctx.roundRect(0,0,right-left,bottom-top,17);
@@ -291,44 +344,63 @@ function createPassStage(arena,board,rules,reduced) {
       ctx.setLineDash([13,20]);ctx.lineDashOffset=-clock*27;
       paint(null,'#f2eaff',3);
     },1,0,grow);
-    if(s.grow) for(const delta of [[200,0],[-200,0],[0,200],[0,-200]]) {
+    if(s.grow && !s.study) for(const delta of [[200,0],[-200,0],[0,200],[0,-200]]) {
       const p=[x+delta[0]*grow,y+delta[1]*grow];
       line([center,p],purple,7);
       disc(p,9,'white','#583391',4);
     }
     for(const {to:i} of reach) {
       const distance=Math.hypot(point(i)[0]-x,point(i)[1]-y)/100;
+      if(s.study) {
+        // A step is always available. Only the extra destinations depend
+        // on nearby pieces, so show those separately as the example unfolds.
+        const step=distance<1.5;
+        const delay=step ? (s.stepAt??0) : (s.copyAt??.55)+distance*.09;
+        const amount=reduced.matches?1:ease((t-delay)*3.5);
+        tile(i,step?blue:green,amount*(step ? .76 : 1));
+        continue;
+      }
       const amount=reduced.matches?1:ease((t-.32-distance*.075)*4);
       if(s.pos.board[i]) tile(i,blue,amount);
       else target(i,blue,amount*.78);
     }
-    if(s.noField) return;
+    if(s.askTarget) tile(s.askTarget,gold,ease(t*4));
+    if(s.denied) tile(s.denied,red,ease(t*4));
+    if(s.jumpTo) {
+      const to=sq(s.jumpTo),corner=horseCorner(from,to);
+      const elapsed=t-(s.jumpAt??0);
+      route(from,corner,green,ease(elapsed*2.3));
+      route(corner,to,green,ease((elapsed-.46)*3));
+      tile(to,green,ease((elapsed-.7)*4));
+    }
     let ghost=0;
     if(s.whatIf) {
       ghost=s.reject?1-ease((t-2.52)/.65):ease((t-.85)/.78);
       tile('f6',s.reject?red:purple,ghost);
       route('h6','f6',s.reject?red:blue,ghost);
     }
-    const gems=[];
+    const moving=m && m.from!==from && old.includes(m.from) && current.includes(m.to);
     for(const i of field.donors) {
+      // Follow a moving donor instead of drawing a second beam at its destination.
+      if(moving && i===m.to && !old.includes(i)) continue;
       let amount=old.includes(i)?1-travel:0;
       if(current.includes(i)) amount+=travel;
-      if(s.shift && sq(s.shift[1])===i) amount*=ease((t-.84)*5);
-      if(s.arrival && !reduced.matches) amount*=ease((t-.55)*4);
-      const pos=point(i);
-      const pulse=reduced.matches?1:((clock+.18)%2.45)/2.45;
-      at(pos,()=>{
-        disc([0,0],43+2*beat,'#ab64ff61','#60319b',7);
-        disc([0,0],43+2*beat,null,'#ead6ff',4);
-      },1,0,amount);
-      if(pulse<.54 && amount>.9 && !s.whatIf) {
-        const q=pulse/.54;
-        at(mix(pos,center,ease(q)),()=>{
-          disc([0,0],10,purple,'#56209d',3);
-          disc([0,0],5,'white');
-        },Math.sin(Math.PI*q));
+      let pos=point(i);
+      if(m && i===m.from) {
+        pos=mix(pos,point(m.to),travel);
+        if(moving) amount=1;
+      } else if(m && i===m.to && !old.includes(i)) pos=mix(point(m.from),pos,travel);
+      if(s.shift && sq(s.shift[1])===i) pos=mix(point(s.shift[0]),pos,ease((t-.34)*1.5));
+      const along=copyBeam(pos,center,amount);
+      if(s.copyLine) {
+        // The diamond travels from the piece lending its move to the Joker.
+        const q=reduced.matches?1:ease((t-.54)/1.15);
+        const path=along(q);
+        const visible=reduced.matches?1:ease(t*3)*(1-ease((t-2.1)/.55));
+        at(path,()=>line([[0,-17],[14,0],[0,17],[-14,0],[0,-17]],'#fff',5,'#873eed'),1,0,visible);
+        tile(from,gold,reduced.matches?1:ease((t-1.5)*4));
       }
-      gems.push([pos,amount]);
+      if(!gems.has(i)) gems.set(i,[pos,amount]);
     }
     if(s.threat) {
       const alpha=s.whatIf?ghost:m?ease((u-.6)*3):1;
@@ -342,136 +414,23 @@ function createPassStage(arena,board,rules,reduced) {
         man('bR',mix(point('h6'),point('f6'),ghost),1,0,.86);
         if(s.reject) badge('f6','no',ease(t*3));
       }
-      for(const [[cx,cy],amount] of gems) {
-        at([cx-32,cy-31-3*beat],()=>{
+      for(const [[cx,cy],amount] of gems.values()) {
+        at([cx+32,cy-32],()=>{
           const diamond=[[0,-20],[18,0],[0,20],[-18,0],[0,-20]];
           line(diamond,'#462481',8,'#843bf6');
           line(diamond,'#f8edff',3);
           line([[0,-9],[0,9]],'white',4);
           line([[-8,0],[8,0]],'white',4);
-        },amount*(.96+.09*beat));
+        },amount*.76);
       }
       if(s.stored) at(point(s.stored),()=>{
         disc([32,30],24,'#e9d9ff','#452173',5);
         man('bN',[32,30],.47);
       });
       if(s.outside) s.outside.forEach((i,j)=>badge(i,'no',ease((t-.43-j*.36)*4)));
+      if(s.denied) badge(s.denied,'no',ease((t-.46)*4),true);
+      if(s.askTarget) badge(s.askTarget,'question',ease((t-.35)*4));
       if(s.threat) badge(s.threat[1],'danger',s.whatIf?ghost:m?ease((u-.6)*3):1);
-    };
-  }
-  // Draw the same ranks and two independent clocks used by the match board.
-  function birdMark(pos,i,amount=1,focus=false,rank=false) {
-    const id=pos.board[i],level=rules.birdLevel(id),left=pos.brood?.[i];
-    if(!level && id?.[1]!=='E') return;
-    const [x,y]=point(i);
-    if(level) at([x-32,y-35],()=>{
-      const color=[null,blue,green,gold][level];
-      for(let n=level-1;n>=0;n--) {
-        const dy=n*10;
-        const arrow=[[-12,dy],[0,dy-7],[12,dy],[12,dy+7],[0,dy+1],[-12,dy+7],[-12,dy]];
-        line(arrow,ink,3,color);
-      }
-    },(focus&&rank?1.53+.12*beat:1)*amount);
-    if(!left) return;
-    const turns=level?Math.floor(left/2)+1:left;
-    const scale=focus&&!rank?1.5+.1*beat:1;
-    at([x+29,y-29],()=>{
-      disc([0,0],20,ink,level?gold:'white',3);
-      ctx.font='bold 25px Arial';ctx.fillStyle='white';
-      ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.fillText(turns,0,1);
-    },scale*amount);
-  }
-  function eggSpot(i,amount) {
-    at(point(i),()=>{
-      disc([0,0],32,'#ffdb718c',ink,6);
-      disc([0,0],31,null,gold,4);
-      man('wE',[0,-1],.6);
-    },amount);
-  }
-  function birdFlight(s,u) {
-    const {move:m,pos,after}=s;
-    const from=point(m.from),to=point(m.to),id=pos.board[m.from];
-    const v=ease((u-.12)/.56),lift=reduced.matches?0:Math.sin(Math.PI*v);
-    const p=mix(from,to,v);
-    if(m.lay) {
-      man(id,from,1,-.14*lift,1,.13*lift);
-      if(u>.12) {
-        p[1]-=lift*(s.elbow?95:57);
-        man('wE',p,ease((u-.12)*5.5),lift*.52);
-      }
-      burst(m.to,(u-.66)*1.9,gold);
-    } else {
-      p[1]-=lift*29;
-      const rise=ease((u-.63)*3.8);
-      if(rise<1) {
-        man(id,to,1-.62*rise,.22*lift,1-rise);
-        man(id,p,1-.5*rise,-.29*lift,1-rise);
-      }
-      const pop=Math.sin(Math.PI*rise);
-      if(rise>0) man(after.board[m.to],[to[0],to[1]-17*pop],rise+.42*pop,0,1,.12*pop);
-      burst(m.to,(u-.63)*1.35,gold);
-    }
-  }
-  function hatchEgg(i,u) {
-    const p=point(i),crack=ease((u-.4)*2.2),rise=ease((u-.85)*3);
-    const hop=Math.sin(Math.PI*rise);
-    if(crack<1) {
-      man('wE',p,1,reduced.matches?0:Math.sin(32*u)*crack*.25,1-rise);
-      at(p,()=>line([[-19,-12],[-7,-1],[1,-8],[4,5],[15,3],[21,15]],ink,5),crack);
-    }
-    if(rise>0) man('wA',[p[0],p[1]-21*hop],rise+.35*hop,.14*hop,1,.09*hop);
-    if(u>.84 && u<1.42 && !reduced.matches) {
-      const f=clamp((u-.84)/.58);
-      for(let k=0;k<8;k++){
-        const a=k*arc/8;
-        at([p[0]+Math.cos(a)*(22+55*f),p[1]+Math.sin(a)*(20+40*f)-44*f+74*f*f],
-          ()=>line([[-8,-5],[0,-10],[11,-2],[1,8],[-8,-5]],ink,2,'#fff7da'),1-f*.62,a+4*f,1-f*f);
-      }
-    }
-    burst(i,(u-.85)*1.62,gold);
-  }
-  function flockOverlay(s,t,u,extra) {
-    const m=s.move,board=s.pos.board;
-    const alpha=m?1-ease((u+.1)*3):1;
-    const spots=extra.eggs||[];
-    if(s.show) {
-      const from=board.findIndex(id=>id?.[0]==='w' && rules.birdLevel(id));
-      s.options??=rules.legalMoves(s.pos).filter(move=>move.from===from && !!move.lay===(s.show==='eggs'));
-      tile(from,gold,alpha);
-      s.options.forEach((move,n)=>{
-        const f=alpha*ease((t-.067*n)*4);
-        if(move.lay) eggSpot(move.to,f);
-        else target(move.to,blue,f*.82);
-      });
-    }
-    if(s.elbow && u<.23) {
-      route(m.from,s.elbow,gold,ease(t*1.8),false,alpha);
-      route(s.elbow,m.to,gold,ease((t-.47)*2),true,alpha);
-    }
-    const danger=s.shield?(m?1-ease((u-.59)*6):1):0;
-    if(s.shield) {
-      route('d1','a1',red,1,false,danger);
-      tile('a1',red,danger);
-      if(m && danger<1) {route('d1','b1',red,1,false,1-danger);tile('a1',green,1-danger)}
-    }
-    const attack=s.attack?(m?ease((u-.87)*3):1):0;
-    if(attack) for(const [a,b] of s.attack) {
-      tile(b,red,attack);route(a,b,red,1,false,attack);
-    }
-    return ()=>{
-      const placed=m && u>=(m.merge?.82:.67);
-      const view=placed?s.after:s.pos;
-      for(const i of spots) eggSpot(i,ease((t-.18)*4)*(.9+.06*beat));
-      for(const [i,id] of view.board.entries()) {
-        if(!id || !'AFVE'.includes(id[1])) continue;
-        if(!placed && m && (i===m.from && !m.lay || m.to===i && (m.merge||m.captured)) && u>.14) continue;
-        const birth=placed && board[i]==='wE' && id==='wA';
-        const appear=birth?ease((u-.93)*3.4):placed && m.to===i?ease((u-.65)*4):1;
-        birdMark(view,i,appear*(s.arrival?ease((t-.42)*4):1),s.focus!=null && sq(s.focus)===i,s.rank);
-      }
-      if(s.shield) badge('a1',danger>.5?'danger':'ok',Math.abs(2*danger-1));
-      if(attack) badge('g7','danger',attack);
     };
   }
   // The gold rim always belongs to the last piece in the real stack.
@@ -543,14 +502,6 @@ function createPassStage(arena,board,rules,reduced) {
         else target(move.to,blue,.78*size);
       }
     }
-    if(s.field) {
-      at([100,200],()=>{
-        ctx.beginPath();ctx.roundRect(0,0,500,500,18);
-        paint('#a453ff27','#582583',10);paint(null,'#c897ff',6);
-      },1,0,animate);
-      tile('f4','#c897ff',animate);
-      route('f4','d4','#c897ff',animate);
-    }
     if(s.rays) for(const [j,[from,to]] of s.rays.entries()){
       const color=s.quiet||j?gold:red;
       route(from,to,color,1,false,phase);
@@ -592,7 +543,7 @@ function createPassStage(arena,board,rules,reduced) {
   // Use the legal moves to distinguish steps from construction, including while in check.
   // Wall animation is computed from local time so that seeking also rewinds the queue.
   function wallScene(s,t,u,extra) {
-    const {pos,move:m}=s, old=pos.firstWall?.w;
+    const {pos,move:m}=s;
     const moving=m?.wall;
     const center=typeof s.ring==='string'?sq(s.ring):pos.board.indexOf('wD');
     const changed=m?ease((u-(moving==='build' ? .68 : .52))*4.6):0;
@@ -642,30 +593,9 @@ function createPassStage(arena,board,rules,reduced) {
     if(s.pawnHits) for(const i of ['f1','h1']) route('g2',i,red,ease(t*2.5),true);
     if(s.spot) tile(s.spot,gold,fade,true);
     if(s.denied) tile(s.denied,red,fade);
-    if(s.missing) tile(s.missing,gold,1-ease((t-1.2)*2),true);
     if(s.cage) s.cage.forEach((i,j)=>tile(i,red,ease((t-j*.28)*3)));
-    if(old!=null && (moving==='build'||extra.walls?.some(x=>x.to===extra.hover && x.wall==='build'))) {
-      tile(old,warm,1-ease((u-.72)*3),true);
-    }
-    function order(view,amount) {
-      if(!view || amount<=0) return;
-      const first=view.firstWall?.w;
-      view.board.forEach((id,i)=>{
-        if(id!=='wW') return;
-        const [x,y]=point(i),newer=first!=null && i!==first;
-        at([x+(x>700?-29:29),y+(y<90?28:-29)],()=>{
-          disc([0,1],23,ink);disc([0,0],20,newer?'#ecfbff':gold,ink,3);
-          ctx.font='900 31px Arial';ctx.fillStyle=ink;ctx.textAlign='center';ctx.fillText(newer?'2':'1',0,11);
-        },amount);
-      });
-    }
     return {
-      // A dismantled wall disappears on contact. For a third brick, let the
-      // new one land before dissolving the old one at the far end of the board.
       brick(i) {
-        if(moving==='build' && i===old && u>=.71) {
-          shatter('wW',i,(u-.71)/.44);burst(i,(u-.72)*1.65,gold);return true;
-        }
         if((moving==='remove'||moving==='step') && m.to===i && u>=.44) {
           shatter('wW',i,(u-.44)/.38);burst(i,(u-.44)*1.95,warm);return true;
         }
@@ -688,16 +618,11 @@ function createPassStage(arena,board,rules,reduced) {
         burst(m.to,(u-.68)*1.9,gold);
       },
       front() {
-        if(s.order || (extra.walls && old!=null)) {
-          const switchAt=moving==='build'?ease((u-(old!=null ? .89 : .65))*4):0;
-          order(pos,fade*(1-switchAt));order(s.after,switchAt);
-        }
         if(s.dangerAt) badge(s.dangerAt,'danger',fade);
         if(s.alarm) badge(s.alarm,'danger',changed);
         if(s.expose) badge(s.expose[1],'danger',danger);
         if(s.denied) badge(s.denied,'no',ease((t-.48)*3),!pos.board[sq(s.denied)]);
         if(s.cage) s.cage.forEach((i,j)=>badge(i,'no',ease((t-.38-j*.28)*3),!pos.board[sq(i)]));
-        if(s.finishWall && !s.cage) badge('g8','no',changed,true);
       }
     };
   }
@@ -729,8 +654,13 @@ function createPassStage(arena,board,rules,reduced) {
     });
     if(s.horse && m && u<.55) {
       const corner=horseCorner(m.from,m.to);
-      route(m.from,corner,blue,ease(t*3),false,1-arrived);
-      route(corner,m.to,blue,ease((t-.32)*3),true,1-arrived);
+      const start=s.cornerAt??0;
+      if(start) {
+        tile(m.to,gold,1-arrived);
+        badge(m.to,'question',1-ease(t*.96));
+      }
+      route(m.from,corner,blue,ease((t-start)*(start?1.7:3)),false,1-arrived);
+      route(corner,m.to,blue,ease((t-start-(start?1:.32))*3),true,1-arrived);
     }
     if(s.threatLine || s.guard) {
       const [src,dst]=s.guard||s.threatLine;
@@ -770,8 +700,9 @@ function createPassStage(arena,board,rules,reduced) {
     const time=(t-(s.at??0))*(s.speed??1);
     const u=s.rewind?1.78-time:time;
     // At touchdown the engine's next emblem takes over, even after a seek.
-    const moving=m && (u>=.65 && rules.isPreziden(pieces[m.from])?s.after.board[m.to]:pieces[m.from]);
+    const moving=m && pieces[m.from];
     const cross=m?.cross!=null,victim=m?.captured?rules.capturedSquare(s.pos,m):null;
+    const absorb=m?.eat && moving==='wS';
     const death=m?.ep ? .72:cross?1.1:.49;
     const pawnFront=(s.ways || s.threatLine || s.through || s.guard || s.deflect || s.horse || s.alarm) &&
       !pieces.includes('wD') && pawnDiagram(s,t,u);
@@ -780,9 +711,24 @@ function createPassStage(arena,board,rules,reduced) {
     const meal=pieces.includes('wM') && !pieces.includes('wJ') && mezhnikOverlay(s,t,u,extra);
     const feeding=meal && (m?.enter || m?.eat);
     const badges=pieces.includes('wJ') && jokerField(s,t,u);
-    const flock=pieces.some(id=>id && 'AFVE'.includes(id[1])) && flockOverlay(s,t,u,extra);
-    if(m?.launch) shock(m.to,u-.64);
-    if(s.area) shock(sq(s.area),1);
+    if (m?.launch) shock(m.to,u-.68);
+    if (s.area) {
+      const pulse=s.stunWave==null || reduced.matches?0:clamp((t-s.stunWave)/1.15);
+      shock(sq(s.area),1,pulse);
+    }
+    if(s.advance) {
+      const capture=s.capture?ease((t-s.captureAt)*2.4):0;
+      s.advance.forEach((cell,j)=>{
+        const enter=s.countAt || reduced.matches ? 1 : ease((t-.23*j)*3.5);
+        const amount=enter*(1-capture);
+        target(cell,green,amount);
+        if(s.countAt) tile(cell,green,amount*ease((t-s.countAt[j])*4));
+      });
+      if(s.capture) {
+        route(...s.capture,green,capture);
+        tile(s.capture[1],green,capture);
+      }
+    }
     if(m?.ep) tile(victim,u<.62?gold:green,1,u>.62);
     const aim=s.aim??s.from;
     if(s.empty) tile(s.empty,green,.85,true);
@@ -802,9 +748,23 @@ function createPassStage(arena,board,rules,reduced) {
       const fade=m?1-ease((u+.1)*3):1;
       tile(i,gold,fade*ease((t-j*.36)*4));
     });
+    if(s.amazonGoal) {
+      tile(s.amazonGoal,gold,ease(t*3));
+      badge(s.amazonGoal,'question',ease((t-.32)*3));
+    }
+    if(s.range) for(const i of s.range) {
+      const distance=Math.max(Math.abs(i%8-s.origin%8),Math.abs((i>>3)-(s.origin>>3)));
+      const visible=s.holdRange || reduced.matches ? 1 : ease((t-(distance-2)*.17)*3);
+      target(i,green,visible*(.86+.12*beat));
+    }
     if(s.blind) s.blind.forEach((i,j)=>{
-      const f=ease((t-j*.12)*4);
-      tile(i,s.royals?green:red,f,true);
+      const f=s.holdRange && !s.blindAt ? 1 : ease((t-(s.blindAt??0)-j*.12)*4);
+      if(s.softRing) {
+        at(point(i),()=>{
+          ctx.beginPath();ctx.roundRect(-47,-47,94,94,11);
+          paint('#ff505033','#c73b425c',3);
+        },1,0,f);
+      } else tile(i,s.royals?green:red,f,true);
       if(!s.royals) badge(i,'no',f,true);
     });
     const threats=s.fork===true?['e5','f4','d4']:s.fork||s.attackLine;
@@ -824,7 +784,11 @@ function createPassStage(arena,board,rules,reduced) {
     if(s.from!=null && s.targets?.length) route(s.from,s.targets.at(-1),green,ease(t*2.2),false,.85);
     for(const [j,i] of (m && u>0?[]:s.targets||[]).entries()) target(i,green,ease((t-j*.09)*5));
     if(m) {
-      if(s.path && !s.elbow && u<.34 && (!s.step || u>=0)) {
+      // Leave the successful line visible for comparison with the blocked diagonal.
+      if(s.path && m.captured?.[1]==='Р' && !s.horse) {
+        route(m.from,m.to,green,ease((t+.08)*3));
+        target(m.from,green,.65*ease((u-.32)*3));
+      } else if(s.path && u<.34 && (!s.step || u>=0)) {
         route(m.from,m.to,blue,ease(((s.step?u:t)+.08)*3),false,clamp((.34-u)*4));
         target(m.to,green);
       }
@@ -836,14 +800,14 @@ function createPassStage(arena,board,rules,reduced) {
     }
     if(extra.from!=null) {
       tile(extra.from,gold);
-      if(!extra.bad && !extra.help.length && extra.hover!=null) route(extra.from,extra.hover,blue,1,true,.85);
+      if(!extra.cellsOnly && !extra.bad && !extra.help.length && extra.hover!=null) route(extra.from,extra.hover,blue,1,true,.85);
       const origin=point(extra.from);
-      for(const i of extra.dots) if(pieces[i] && !extra.walls?.some(m=>m.to===i && m.wall)) tile(i,extra.merges?.includes(i)?green:blue);
+      for(const i of extra.dots) if(pieces[i] && !extra.walls?.some(m=>m.to===i && m.wall)) tile(i,pieces[extra.from]==='wS' && pieces[i][0]==='w'?gold:blue);
       if (!reduced.matches && !extra.drag && !extra.bad) {
         const pulse=(clock*.65)%1;
         at(origin,()=>disc([0,0],33+29*pulse,null,'#ffdf62',6*(1-pulse)),1,0,1-pulse);
       }
-      if (extra.help.length && !extra.bad && !extra.drag) {
+      if (!extra.cellsOnly && extra.help.length && !extra.bad && !extra.drag) {
         route(extra.from,extra.help.includes(extra.hover)?extra.hover:extra.help[0],green,ease(extra.hintTime*2.2),true,.75);
       }
     }
@@ -851,7 +815,7 @@ function createPassStage(arena,board,rules,reduced) {
     const impact=extra.bad?extra.elapsed*1.9:t-(s.bad?s.at??0:0);
     const approach=ease((impact-.13)*1.8),back=ease((impact-1.05)*1.9);
     if(bad && impact>=0) {
-      route(...bad,red,1,false,.8);
+      if(!extra.cellsOnly) route(...bad,red,1,false,.8);
       tile(stop,red);
       if(s.edge || extra.edge) {
         const [x,y]=point(stop);
@@ -864,12 +828,7 @@ function createPassStage(arena,board,rules,reduced) {
     const showThreat=s.block?1-ease((u-.38)*4):s.check&&m?ease((u-(cross?1.49:.62))*3.4):1;
     if(danger) {
       const [from,king,beyond]=danger;
-      const attacker=m && s.check?s.after.board[sq(from)]:pieces[sq(from)];
-      if(rules.isPreziden(attacker) && rules.movementType(attacker)==='n') {
-        const corner=horseCorner(sq(from),sq(king));
-        route(from,corner,red,1,false,showThreat);
-        route(corner,king,red,1,false,showThreat,0);
-      } else route(from,beyond??king,red,1,false,showThreat);
+      route(from,beyond??king,red,1,false,showThreat);
       tile(king,red,showThreat);
       if(extra.from==null && beyond!=null) {
         tile(beyond,gold,showThreat,true);
@@ -900,7 +859,7 @@ function createPassStage(arena,board,rules,reduced) {
       }
     }
     // The wake stays behind the victim, even during the slow close pass.
-    if(m && !s.horse && !stationaryWall && !feeding && !m.lay && !m.merge) drawMotion(m,u,pieces[m.from],true);
+    if(m && !s.horse && !stationaryWall && !feeding) drawMotion(m,u,pieces[m.from],true);
     const arrival=reduced.matches?null:s.arrival;
     if (arrival && t<.26) {
       const fade=ease(t/.26);
@@ -911,20 +870,23 @@ function createPassStage(arena,board,rules,reduced) {
       if(id && id!==pieces[i]) man(id,point(i),1-enter*.18,0,(1-enter)*(id[1]==='K'?.4:1));
     });
     pieces.forEach((id,i)=>{
-      if(!id || i===m?.from || (m?.merge && i===m.to)) return;
+      if(!id || i===m?.from) return;
       if(id==='wW' && walls && walls.brick(i)) return;
       if(feeding && (i===victim || (m.enter && i===m.to))) return;
-      if(id==='wE' && m && s.after.board[i]==='wA' && u>.36) return hatchEgg(i,u);
       let p=point(i),size=1,alpha=id[1]==='K'&&!important ? .39 : 1;
       if(walls && id==='wW') alpha*=walls.opacity(i);
       if(s.whatIf && (i===sq('f6')||i===sq('h6'))) {
         const ghost=s.reject?1-ease((t-2.52)/.65):ease((t-.85)/.78);
         alpha*=1-.86*ghost;
       }
+      if(absorb && i===victim) {
+        const f=ease((u-.12)/.37);
+        return man(id,p,1-f,0,1-f*f);
+      }
       if(s.swallow && i===victim && u>=.35) return man(id,p,1-ease((u-.35)*2.8));
       if(i===victim && u>=death) return shatter(id,i,(u-death)/(cross?.52:.28));
       if(s.shift && i===sq(s.shift[1])) p=mix(point(s.shift[0]),p,ease((t-.34)*1.5));
-      if(s.intro && (rules.isPreziden(id)||id==='wS'||id==='wÆ'||id==='wК'||id==='wР'||id==='wD'||id==='wM'||id==='wA'||id==='wJ'||id==='wO'||id==='wП'||id==='wT'||id==='wI')) size=.78+.22*ease(t*3)+.2*Math.sin(Math.PI*clamp(t*.98));
+      if(s.intro && (id==='wS'||id==='wÆ'||id==='wК'||id==='wР'||id==='wD'||id==='wM'||id==='wJ'||id==='wO'||id==='wП'||id==='wT'||id==='wI')) size=.78+.22*ease(t*3)+.2*Math.sin(Math.PI*clamp(t*.98));
       if(s.through && i===sq(s.through) && m && u>.1 && u<.65) {
         const travel=mix(point(m.from),point(m.to),ease((u-.1)/.55));
         const near=1-ease(Math.hypot(p[0]-travel[0],p[1]-travel[1])/108);
@@ -980,8 +942,17 @@ function createPassStage(arena,board,rules,reduced) {
     if(m) {
       if(stationaryWall && walls) walls.action();
       else if(feeding) drawMeal(s,u);
-      else if(m.lay || m.merge) birdFlight(s,u);
       else movingPoint=drawMotion(m,u,moving,false,s.horse);
+      if(absorb && u>0 && u<.55 && !reduced.matches) {
+        const f=ease(u/.55);
+        at(point(m.to),()=>{
+          disc([0,0],47*(1-f),null,gold,5);
+          for(let j=0;j<6;j++) {
+            const a=j*arc/6+f*1.35,r=56*(1-f);
+            disc([r*Math.cos(a),r*Math.sin(a)],6,j%2?gold:'#fff','#a65b10',2);
+          }
+        },1,0,Math.sin(Math.PI*f));
+      }
       if(victim!=null && !feeding) burst(victim,(u-death)*1.6,gold);
 
       if(s.rewind) badge(m.from,'back',ease(t*4));
@@ -989,7 +960,6 @@ function createPassStage(arena,board,rules,reduced) {
     if(pawnFront) pawnFront();
     if(walls) walls.front();
     if(badges) badges();
-    if(flock) flock();
     if(meal) meal(movingPoint);
     if(s.choices) promotionChoices(t);
     const frame=m && u>=.78?s.after:s.pos;
@@ -1002,13 +972,23 @@ function createPassStage(arena,board,rules,reduced) {
       const ghost=mix(start,end,(approach-back)*limit);
       if(approach>back) {
         const id=pieces[sq(bad[0])];
-        const diagonal=Math.abs(sq(bad[0])-sq(bad[1]));
-        const egg=(id==='wA'||id==='wF') && (diagonal===7||diagonal===9);
         const preview=extra.badWall?'wW':id;
-        man(egg?'wE':preview,ghost,egg?.76:1,0,.59);
+        man(preview,ghost,1,0,.59);
       }
       if(s.pin) badge(s.pin[1],'danger',approach-back);
-      if(s.armor!=null || extra.armor!=null) armour(s.armor??extra.armor,impact-.46);
+      if(s.armor!=null || extra.armor!=null) {
+        armour(s.armor??extra.armor,impact-.46);
+        const hit=clamp((impact-.58)*2);
+        if(hit>0 && hit<1 && !reduced.matches) {
+          const angle=Math.atan2(start[1]-end[1],start[0]-end[0]);
+          at(end,()=>{
+            for(const a of [-.7,0,.7]) at([44,0],()=>{
+              line([[6+hit*18,0],[21+hit*13,0]],ink,9);
+              line([[6+hit*18,0],[21+hit*13,0]],gold,5);
+            },1,a);
+          },1,angle,1-hit);
+        }
+      }
       else badge(stop,'no',ease((impact-.47)*6));
     }
     // Keep the solution visible above the error trail and the check line.
@@ -1025,7 +1005,7 @@ function createPassStage(arena,board,rules,reduced) {
     if(extra.from!=null) {
       const origin=point(extra.from);
       extra.dots.forEach(i=>{
-        if(pieces[i] || extra.walls?.some(m=>m.to===i && m.wall==='build') || extra.eggs?.includes(i)) return;
+        if(pieces[i] || extra.walls?.some(m=>m.to===i && m.wall==='build')) return;
         const [x,y]=point(i);
         const distance=Math.hypot(x-origin[0],y-origin[1])/100;
         const enter=reduced.matches?1:ease((t-.32-distance*.058)*5.8);

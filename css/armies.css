@@ -227,7 +227,7 @@
 .over .budget-label b {color:#c73a38}
 .save-error {font-size:.8em;color:#9c3833;margin-top:1em}
 
-.slot-plus,.slot-heading {display:none}
+.slot-plus,.slot-heading,.army-head,.army-actions,.slot-help,.slot-warning {display:none}
 .game-setup.editing .slot-heading {
   display:flex;align-items:center;gap:.62em;
   margin:clamp(6px,1.2svh,18px) 0 clamp(12px,2.25svh,28px);
@@ -322,7 +322,7 @@
   .army-tools {padding-top:.5em}
   .budget-track {margin-top:.15em}
 }
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .game-setup::before {display:none}
   .game-setup {display:grid;grid-template-columns:100%;align-content:start;justify-items:center;align-items:start}
   .game-setup:not(.editing) {grid-template-rows:max-content auto}
@@ -355,7 +355,7 @@
     width:64%;height:var(--card-h);padding:0 .35em;
   }
 }
-@media(min-width:520px) and (max-width:940px) and (orientation:portrait) {
+@media(min-width:520px) and (width < 941px) {
   .game-setup {--card-h:min(13.6svh,180px)}
   .collection {width:min(92vw,40svh,480px)}
 }
@@ -370,12 +370,7 @@
 
 
 .piece-card[data-piece="svetogor"] strong {font-size:min(4cqw,var(--row-height)*.1,15px)}
-.piece-card[data-piece="chicken"]:disabled {cursor:default}
-.piece-card[data-piece="chicken"] strong {
-  font-size:min(3.73cqw,var(--row-height) * .099,14px);
-  text-transform:none;letter-spacing:-.035em;
-}
-@media(max-width:519px), (max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .game-setup.editing {
     --card-h:clamp(88px,min(35vw,15.2svh),174px);
     --board:min(100vw - 18px,max(200px,100svh - 210px - var(--card-h) * 2),60svh);
@@ -386,7 +381,6 @@
   }
   .army-tools .budget {flex:1;min-width:0}
   .army-tools .budget-track {margin-top:3px;height:7px}
-  .piece-card[data-piece="chicken"] strong {font-size:min(3.55cqw,var(--row-height)*.11)}
 }
 
 .piece-card:is([data-piece="torpedo"],[data-piece="knightPawn"],[data-piece="pedestrian"]) strong {
@@ -408,3 +402,38 @@
   }
 }
 .piece-card[data-piece="chikipibarunya"] strong {font-size:min(4cqw,var(--row-height)*.105);text-transform:none;line-height:1;text-align:center;letter-spacing:-.04em}
+
+.army-flight {position:fixed;pointer-events:none;z-index:5;object-fit:contain;filter:drop-shadow(0 5px 4px #12365940)}
+
+
+.army-fill[hidden] {display:none}
+.lobby .editing.preparing .army-done {
+  position:relative;display:flex;align-items:center;justify-content:center;gap:.48em;
+  min-height:48px;font-size:clamp(19px,2.2vw,26px);font-weight:900;line-height:1.05;
+  color:#172f18;background:linear-gradient(#ddff90,#a9f252 52%,#7fda3c);
+  border:2px solid #53a025;box-shadow:inset 0 3px 0 #efffc0,0 5px 0 #3c7925,0 9px 15px #1d562d35;
+}
+.lobby .editing.preparing .army-done:hover:enabled {background:linear-gradient(#edffa7,#b6fb67 52%,#8be348)}
+.lobby .editing.preparing .army-done:disabled {
+  cursor:default;font-size:clamp(16px,4vw,20px);color:#294768;
+  background:linear-gradient(#e6f2ff,#bfd7ef);border-color:#9bb9d9;
+  box-shadow:inset 0 2px 0 #fff,0 4px 0 #7297be;
+}
+.lobby .editing.preparing .army-done .army-fill {
+  padding:.28em .48em;border-radius:7px;background:#15385914;font-size:clamp(10px,2.8vw,13px);
+  font-weight:800;letter-spacing:0;white-space:nowrap;
+}
+@keyframes army-start-ready {
+  0% {scale:.97}
+  55% {scale:1.025}
+  100% {scale:1}
+}
+@media (width >= 941px) {
+  .lobby .editing.preparing .army-done:enabled {animation:army-start-ready .36s var(--ease)}
+}
+@media (width < 941px) {
+  .lobby .editing.preparing .army-done {font-size:clamp(21px,5.8vw,26px)}
+  @scope (:root[data-motion="full"]) {
+    .lobby .editing.preparing .army-done:enabled {animation:army-start-ready .32s var(--ease)}
+  }
+}

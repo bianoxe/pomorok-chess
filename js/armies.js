@@ -1,40 +1,39 @@
 'use strict';
 
 const armyCatalog = {
-  knight:{name:'Конь',cost:6,tier:'rare',category:0},
-  preziden:{name:'Президень',cost:8,tier:'epic',category:0},
-  bishop:{name:'Слон',cost:7,tier:'common',category:0},
-  rook:{name:'Ладья',cost:10,tier:'rare',category:0},
-  joker:{name:'Джокер',cost:16,tier:'epic',category:0},
-  chicken:{name:'Чикенбрежник',cost:4,tier:'epic',category:0},
-  grebzberger:{name:'Гребзбергер',cost:9,tier:'rare',category:0},
-  saw:{name:'Пила',cost:5,tier:'rare',category:0},
-  mezhnik:{name:'Межник',cost:7,tier:'epic',category:0},
-  chikipibarunya:{name:'Чикипибаруня',cost:3,tier:'epic',category:0,enabled:false},
-  queen:{name:'Ферзь',cost:20,tier:'epic',category:0},
+  knight:{name:'Конь',cost:10,tier:'rare',category:0},
+  bishop:{name:'Слон',cost:10,tier:'common',category:0},
+  rook:{name:'Ладья',cost:14,tier:'rare',category:0},
+  joker:{name:'Джокер',cost:14,tier:'epic',category:0},
+  chicken:{name:'Чикенбрежник',cost:4,tier:'epic',category:0,enabled:false},
+  grebzberger:{name:'Гребзбергер',cost:14,tier:'rare',category:0},
+  saw:{name:'Пила',cost:6,tier:'rare',category:0},
+  mezhnik:{name:'Межник',cost:14,tier:'epic',category:0},
+  chikipibarunya:{name:'Чикипибаруня',cost:4,tier:'epic',category:0,enabled:false},
+  queen:{name:'Ферзь',cost:18,tier:'epic',category:0},
   frichikha:{name:'Фричиха',cost:8,tier:'epic',category:0,enabled:false},
   amazon:{name:'Амазонка',cost:18,tier:'epic',category:0},
-  pedestrian:{name:'Пешеход',cost:3,tier:'common',category:1},
+  pedestrian:{name:'Пешеход',cost:4,tier:'common',category:1},
   torpedo:{name:'Пешка-торпеда',cost:6,tier:'rare',category:1},
-  stone:{name:'Камень',cost:12,tier:'rare',category:1},
+  stone:{name:'Камень',cost:12,tier:'rare',category:1,enabled:false},
   knightPawn:{name:'Пешка-рыцарь',cost:8,tier:'rare',category:1},
-  pawn:{name:'Пешка',cost:1,tier:'common',category:1},
+  pawn:{name:'Пешка',cost:0,tier:'common',category:1},
   king:{name:'Король',cost:0,tier:'secret',category:2},
-  svetogor:{name:'Светогор',cost:13,tier:'secret',category:2},
-  dublded:{name:'Дубльдед',cost:6,tier:'secret',category:2}
+  svetogor:{name:'Светогор',cost:14,tier:'secret',category:2},
+  dublded:{name:'Дубльдед',cost:10,tier:'secret',category:2}
 };
 function pieceArt(side,kind) {
-  const extension=['preziden','stone','knightPawn','frichikha','amazon','grebzberger','saw','mezhnik','joker','svetogor','torpedo','pedestrian','chikipibarunya'].includes(kind)?'.svg':'.webp';
-  const version={stone:2,frichikha:2,amazon:5,chikipibarunya:3,grebzberger:2,saw:1}[kind];
+  const extension=['stone','knightPawn','frichikha','amazon','grebzberger','saw','mezhnik','joker','svetogor','torpedo','pedestrian','chikipibarunya'].includes(kind)?'.svg':'.webp';
+  const version={svetogor:2,stone:2,frichikha:2,amazon:5,chikipibarunya:3,grebzberger:2,saw:3}[kind];
   return 'assets/chess/'+(side==='w'?'white':'black')+'-'+kind+extension+(version?'?v='+version:'');
 }
 const classicArmy = [...Array(8).fill('pawn'),'rook','knight','bishop','queen','king','bishop','knight','rook'];
 const armyLimit=100;
+const armyPricingVersion='beta-03';
 // The home rank is grouped by file. The entire second rank uses pawns.
 const armyGroups={
-  light:{name:'Лёгкие фигуры',pieces:['rook','grebzberger','bishop','saw','knight','preziden']},
-  support:{name:'Вспомогательные',pieces:['mezhnik','chicken','frichikha']},
-  queens:{name:'Ферзи',pieces:['queen','amazon','joker']},
+  light:{name:'Лёгкие фигуры',pieces:['rook','grebzberger','bishop','saw','knight']},
+  queens:{name:'Ферзи',pieces:['queen','amazon','joker','mezhnik']},
   kings:{name:'Короли',pieces:['king','svetogor','dublded']},
   pawns:{name:'Пешки',pieces:['pawn','pedestrian','torpedo','stone','knightPawn']}
 };
@@ -42,45 +41,63 @@ const armyGroups={
 for (const group of Object.values(armyGroups)) {
   group.pieces=group.pieces.filter(kind=>armyCatalog[kind].enabled!==false);
 }
-const armyFiles=['light','light','support','queens','kings','support','light','light'];
+const armyFiles=['light','light','light','queens','kings','light','light','light'];
 const armyGroup=i=>armyGroups[i<8?'pawns':armyFiles[i-8]];
-const starterArmy=[...Array(8).fill('pawn'),'rook','bishop','mezhnik','queen','king','mezhnik','bishop','rook'];
+const starterArmy=classicArmy.slice();
+const filledArmy=cells=>Array.isArray(cells) && cells.length===16 && cells.filter(Boolean).length===16;
+const legacyStarter=[...Array(8).fill('pawn'),'rook','bishop','mezhnik','queen','king','mezhnik','bishop','rook'];
 
-// One bit for each piece limited to one per army.
-const uniquePieces={chicken:1,stone:2};
+function piecePrice(kind,previous,catalog=armyCatalog) {
+  let price=catalog[kind].cost;
+  for (let copy=2;copy<=previous && price;copy++) price=Math.ceil(price*3/4)*2;
+  return price;
+}
 
-// Count legal completions so every full 100-point lineup has the same chance.
-function randomArmy(random=Math.random) {
-  const slots=starterArmy.map((_,i)=>armyGroup(i).pieces);
+function armyCost(cells,catalog=armyCatalog) {
   const counts=new Map();
-  function count(i,left,used) {
+  let total=0;
+  for (const kind of cells) {
+    if (!kind) continue;
+    const previous=counts.get(kind) || 0;
+    total+=piecePrice(kind,previous,catalog);
+    counts.set(kind,previous+1);
+  }
+  return total;
+}
+
+// Group equivalent slots so counts can be discarded at each group boundary.
+// Each complete lineup costing exactly the limit has equal probability.
+const lineupSlots=starterArmy.map((_,i)=>i).sort((a,b)=>armyGroup(a).pieces.length-armyGroup(b).pieces.length);
+const waysCache=new Map();
+function randomArmy(random=Math.random) {
+  const counts=new Map(),army=[];
+  function visit(i,left,draw) {
     if (left<0) return 0;
-    if (i===slots.length) return Number(left===0);
-    const key=[i,left,used].join(',');
-    if (counts.has(key)) return counts.get(key);
+    if (i===lineupSlots.length) return Number(left===0);
+    const index=lineupSlots[i],group=armyGroup(index);
+    const key=i+':'+left+':'+group.pieces.map(kind=>counts.get(kind)||0).join(',');
+    if (!draw && waysCache.has(key)) return waysCache.get(key);
     let total=0;
-    for (const kind of slots[i]) {
-      if (used & uniquePieces[kind]) continue;
-      total+=count(i+1,left-armyCatalog[kind].cost,used | uniquePieces[kind]);
+    for (const kind of group.pieces) {
+      const previous=counts.get(kind)||0;
+      const remaining=left-piecePrice(kind,previous);
+      counts.set(kind,previous+1);
+      const ways=visit(i+1,remaining);
+      if (draw && draw.index<ways) {
+        army[index]=kind;
+        return visit(i+1,remaining,draw);
+      }
+      counts.set(kind,previous);
+      if (draw) draw.index-=ways;
+      total+=ways;
     }
-    counts.set(key,total);
+    waysCache.set(key,total);
     return total;
   }
-  let left=armyLimit, used=0;
-  let index=Math.floor(random()*count(0,left,used));
-  return slots.map((choices,i)=>choices.find(kind=>{
-    if (used & uniquePieces[kind]) return false;
-    const remaining=left-armyCatalog[kind].cost;
-    const nextUsed=used | uniquePieces[kind];
-    const ways=count(i+1,remaining,nextUsed);
-    if (index>=ways) {
-      index-=ways;
-      return false;
-    }
-    left=remaining;
-    used=nextUsed;
-    return true;
-  }));
+  const count=visit(0,armyLimit);
+  if (!count) throw new RangeError('Нет армии на весь бюджет');
+  visit(0,armyLimit,{index:Math.floor(random()*count)});
+  return army;
 }
 
 function startArmies() {
@@ -93,7 +110,7 @@ function startArmies() {
 function createArmies(catalog, initial) {
   const key = 'pomorok.armies.v2';
   const limit = armyLimit;
-  const cost = cells => cells.reduce((sum,kind)=>sum+(kind ? catalog[kind].cost : 0),0);
+  const cost = cells => armyCost(cells,catalog);
   function fits(kind,i) {
     if (kind===null) return i!==12;
     if (typeof kind!=='string' || !Object.hasOwn(catalog,kind)) return false;
@@ -101,20 +118,42 @@ function createArmies(catalog, initial) {
   }
   function readArmy(cells) {
     if (!Array.isArray(cells) || cells.length!==16) return null;
-    if (cells.every((kind,i)=>kind===classicArmy[i])) return starterArmy.map((kind,i)=>cells[i]==='knight'?'knight':kind);
+    // Replace the old default as a whole, avoiding four bishops on a fresh board.
+    if (cells.every((kind,i)=>kind===legacyStarter[i])) return starterArmy.slice();
     // Keep compatible pieces in place. Relocate old pieces to the nearest
     // compatible vacancy without displacing an already valid choice.
     const next=cells.map((kind,i)=>fits(kind,i)?kind:null);
     for (const [from,kind] of cells.entries()) {
-      if (!kind || next[from]===kind || (uniquePieces[kind] && next.includes(kind))) continue;
+      if (!kind || next[from]===kind) continue;
       let best=-1;
       for (let i=0;i<16;i++) {
         if (!next[i] && fits(kind,i) && (best<0 || Math.abs(i-from)<Math.abs(best-from))) best=i;
       }
       if (best>=0) next[best]=kind;
+      else if (kind==='mezhnik' && (from===10 || from===13)) next[from]='bishop';
     }
     next[12]??='king';
-    return next.map((kind,i)=>uniquePieces[kind] && next.indexOf(kind)!==i ? null : kind);
+    // Older prices could leave a saved army over budget. Keep all occupied
+    // squares and prefer a single downgrade that covers just the excess.
+    let excess=cost(next)-limit;
+    while (excess>0) {
+      let best;
+      next.forEach((kind,i)=>{
+        if (!kind) return;
+        for (const replacement of armyGroup(i).pieces) {
+          const candidate=next.slice();
+          candidate[i]=replacement;
+          const saving=cost(next)-cost(candidate);
+          if (saving<=0) continue;
+          if (!best || (best.saving<excess ? saving>best.saving : saving>=excess && saving<best.saving))
+            best={i,replacement,saving};
+        }
+      });
+      if (!best) return null;
+      next[best.i]=best.replacement;
+      excess-=best.saving;
+    }
+    return next;
   }
   let current = 0, teams = initial.slice(), saved = true;
   const history = [[],[],[]];
@@ -145,7 +184,7 @@ function createArmies(catalog, initial) {
     if(globalThis.replayView)return;
     if (saved) sync(edited ? current : -1);
     try {
-      localStorage.setItem(key,JSON.stringify({current,teams}));
+      localStorage.setItem(key,JSON.stringify({current,teams}));globalThis.playerProfile?.change(key);
       saved=true;
     } catch { saved=false; }
   }
@@ -163,10 +202,9 @@ function createArmies(catalog, initial) {
       if (from!==null) return null;
       next[target]=kind;
     }
-    if (uniquePieces[kind] && next.indexOf(kind)!==next.lastIndexOf(kind)) return null;
     const total = cost(next);
-    const blocked=total>limit && total>=cost(cells);
-    return {next,total,blocked,changed:next.some((kind,i)=>kind!==cells[i])};
+    if (total>limit) return {next:cells.slice(),total:cost(cells),blocked:true,changed:false};
+    return {next,total,blocked:false,changed:next.some((kind,i)=>kind!==cells[i])};
   }
   return {
     limit,preview,
@@ -213,4 +251,4 @@ function createArmies(catalog, initial) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports={randomArmy,armyCatalog,armyGroup,starterArmy};
+if (typeof module !== 'undefined') module.exports={randomArmy,armyCatalog,armyGroup,starterArmy,armyLimit,armyCost,piecePrice,filledArmy,armyPricingVersion};

@@ -33,12 +33,10 @@ function createMateGuide(arena,rules,pos,squares,view,label,delay) {
       piece?.[0]===rules.other(pos.turn)?'После взятия здесь шах':piece?'После шага здесь шах':'Клетка под боем';
     text+=' · '+threats.join(', ')+'.';
     if (to===king && pos.stun?.[king]) text+=' Оглушение не даёт сделать ход.';
-    else if (to===king && piece[1]==='S') text+=' Под шахом Светогор не может прыгнуть конём.';
+    else if (to===king && piece[1]==='S') text+=' Даже взятие своей фигуры не спасает Светогора.';
     else if (to===king && piece[1]==='D') text+=' Кирпичом от этого шаха не закрыться.';
-    if (paths.some(p=>{
-      const kind=p.copy || pos.board[p.from][1], from=p.via??p.from;
-      return kind==='O' || (kind==='П' && Math.max(Math.abs(from%8-to%8),Math.abs((from>>3)-(to>>3)))>1);
-    })) text+=' За клеткой есть место для прохода.';
+    if (paths.some(p=>(p.copy || pos.board[p.from][1])==='O')) text+=' За клеткой есть место для прохода.';
+    if (paths.some(p=>(p.copy || pos.board[p.from][1])==='П')) text+=' Пила бьёт ровно на две клетки. От её прыжка нельзя закрыться.';
     return text;
   }
   function arrow(from,to,via) {

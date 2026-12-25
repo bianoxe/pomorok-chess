@@ -113,7 +113,7 @@
 }
 @keyframes step-arrive {from{opacity:.3;transform:translateY(8px)}}
 @keyframes control-arrive {from{opacity:.5;transform:translateY(10px)}}
-@media(max-width:940px) and (orientation:portrait) {
+@media(width < 941px) {
   .lobby:has(.game-setup.learning:not(.browsing)) :is(.sidebar,.open-nav) {display:none}
   .lobby .game-setup.learning:not(.browsing) {
     bottom:0;--rim-min:max(118px + var(--safe),124px + var(--foot));
@@ -143,7 +143,7 @@
   .learning .film-controls {gap:3px 12px}
   .learning .film-track {height:34px}
   .learning :is(.film-transport,.guide-actions,.course-actions) {gap:10px;font-size:clamp(16px,4.45vw,20px)}
-  #step-menu {--enter:translateY(70%);margin:auto auto 0;width:100%;border-radius:24px 24px 0 0;padding:14px 10px calc(14px + var(--foot))}
+  #step-menu {--enter:translateY(70%);margin:auto auto 0;width:min(100%,560px);border-radius:24px 24px 0 0;padding:14px 10px calc(14px + var(--foot))}
   @container lesson (height < 193px) {
     .learning .lesson-top .course-head h2 {display:none}
     .learning .lesson-top:has(.pass-modes) .course-head {justify-content:space-between}
@@ -247,22 +247,7 @@
   .in-game .seat .taken:empty {display:none}
   .in-game .in-past .seat .taken {display:none}
 }
-@media(max-width:940px) and (orientation:portrait) {
-  .lobby .sidebar {padding-inline:clamp(4px,1.4vw,12px)}
-  .lobby .sidebar .sections {width:min(100%,580px);margin:auto}
-  .lobby .sidebar .sections button[aria-current] {color:white}
-  .lobby .sidebar .sections button[aria-current]::after {display:none}
-  .lobby .sidebar .sections::before {
-    content:"";position:absolute;pointer-events:none;inset:5px auto 6px 0;z-index:-1;
-    width:20%;border-radius:15px;background:linear-gradient(120deg,#295882,#122f54);
-    box-shadow:0 2px 0 #0f2949,0 6px 10px -6px #18385461;
-    translate:var(--location,0%) 0;
-  }
-  .sections:has([data-section=armies][aria-current]) {--location:100%}
-  .sections:has([data-section=puzzles][aria-current]) {--location:200%}
-  .sections:has([data-section=learn][aria-current]) {--location:300%}
-  .sections:has([data-section=history][aria-current]) {--location:400%}
-  .lobby .sidebar .sections:not(:has([aria-current]))::before {display:none}
+@media(width < 941px) {
   .replaying .replay .replay-moves {height:48px;top:calc(var(--above-board) - 55px);border-radius:15px}
   .in-game .scoresheet b,.replaying .replay .replay-moves button {min-height:42px;padding-inline:10px}
   .in-game .moves {
@@ -321,8 +306,9 @@
 @scope (:root[data-motion="full"]) {
   .in-game .in-past .past-position,.in-game .move-warning {animation:game-note .29s cubic-bezier(.16,1,.3,1)}
   .in-game .in-past .scoresheet b[aria-current],.replaying .replay-moves button[aria-current] {animation:pick-move .3s var(--ease)}
-  .lobby .sidebar .sections::before {transition:translate .32s cubic-bezier(.2,.85,.24,1)}
-  .lobby .sidebar .sections button[aria-current] svg {animation:nav-pick .35s var(--ease)}
+  @media not all and (width < 941px) {
+    .lobby .sidebar .sections button[aria-current] svg {animation:nav-pick .35s var(--ease)}
+  }
 }
 @keyframes game-note {from {opacity:.35;transform:translateY(6px)}}
 @keyframes pick-move {from {scale:.94} 55% {scale:1.03}}

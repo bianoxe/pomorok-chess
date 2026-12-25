@@ -1,8 +1,10 @@
 'use strict';
 
 // Shared verbatim between classic scripts and the offline Blob worker.
-function createRules() {
+function createRules(size=8,{archive=false}={}) {
   // Board index 0 = a8, 63 = h1. Cell: 'wP', 'bK' or null.
+  // Keep the eight-file stride for FEN, notation and search on smaller boards.
+  const top=8-size;
 
   const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const FILES = 'abcdefgh';
@@ -20,8 +22,8 @@ function createRules() {
     Q: { rook: 0, through: 3, file: 2, clear: [1, 2, 3] },
   };
   const ROOK_RIGHTS = { 0: 'q', 7: 'k', 56: 'Q', 63: 'K' };
-  // Each board code carries the current phase, including in saved positions.
-  const PREZIDEN = { X: { moves: 'n', next: 'Y' }, Y: { moves: 'r', next: 'Z' }, Z: { moves: 'b', next: 'X' } };
+  // Only the archive needs the three movement phases to reconstruct old recordings.
+  const PREZIDEN = archive ? { X: { moves: 'n', next: 'Y' }, Y: { moves: 'r', next: 'Z' }, Z: { moves: 'b', next: 'X' } } : {};
   const VARIANT_MOVEMENT = { G: 'r', H: 'p', I: 'p', T: 'p', L: 'p', К: 'p', Р: 'p', D: 'k', S: 'k' };
   // A, F, V are the three chicken ranks. E is an immobile, capturable egg.
   // C already denotes the unrelated mimic in custom positions.
@@ -29,8 +31,8 @@ function createRules() {
   const HATCH_TURNS=10; // Subsequent moves by the egg's owner only.
   const FLOCK = 'AFV';
   const birdLevel = piece => piece ? FLOCK.indexOf(piece[1])+1 : 0;
-  // All ASCII letters are taken. Æ/æ denotes the Amazon, Cyrillic П/п the Saw, К/к the Stone and Р/р the Knight Pawn.
-  const PIECE_CODE = /^[wb][PNBRQKXYZCGHITLDWAFVEJSUMOÆПФКР]$/;
+  // Æ/æ denotes the Amazon, Cyrillic П/п the Saw, К/к the Stone and Р/р the Knight Pawn.
+  const PIECE_CODE = /^[wb][PNBRQKCGHITLDWAFVEJSUMOÆПФКР]$/;
   const MOVE_CODE = /^[a-h][1-8][a-h][1-8][qrbnsu]?$/;
 
   const colorOf = (piece) => piece[0];
@@ -48,14 +50,14 @@ function createRules() {
   const sqIndex = (name) => (8 - Number(name[1])) * 8 + FILES.indexOf(name[0]);
   const other = (color) => color === 'w' ? 'b' : 'w';
 
-  const onBoard = (file, row) => file >= 0 && file < 8 && row >= 0 && row < 8;
+  const onBoard = (file, row) => file >= 0 && file < size && row >= top && row < 8;
   const canCapture = (color, piece) => piece && colorOf(piece) !== color && !isRoyal(piece);
-  const canStore = piece => !isPawn(piece) && !isRoyal(piece) && !'WE'.includes(piece[1]);
+  const canStore = piece => !isPawn(piece) && !isRoyal(piece) && !'WEJ'.includes(piece[1]);
   const pawnDirection = (color) => color === 'w' ? -1 : 1;
-  const pedestrianHome = (piece, square) => piece?.[1]==='I' && rowOf(square)===(piece[0]==='w'?6:1);
+  const pedestrianHome = (piece, square) => piece?.[1]==='I' && rowOf(square)===(piece[0]==='w'?6:top+1);
   const distance = (a, b) => Math.max(Math.abs(fileOf(a) - fileOf(b)), Math.abs(rowOf(a) - rowOf(b)));
   const neighbors = Array.from({ length: 64 }, (_, from) => {
-    const cells = Array.from({ length: 64 }, (_, to) => to).filter((to) => to !== from && distance(from, to) <= 2);
+    const cells = Array.from({ length: 64 }, (_, to) => to).filter((to) => to !== from && distance(from, to) <= 2 && onBoard(fileOf(to),rowOf(to)));
     return { cells, ring: cells.filter((to) => distance(from, to) === 2), adjacent: cells.filter((to) => distance(from, to) === 1) };
   });
 
@@ -80,11 +82,15 @@ function createRules() {
     return [];
   }
 
+  const epFile = '^[a-'+FILES[size-1]+']';
+  const epWhite = new RegExp(epFile+(size-2)+'$');
+  const epBlack = new RegExp(epFile+'3$');
+  const epLong = new RegExp(epFile+'[2-'+(size-1)+']$');
   function parseFEN(fen = START_FEN) {
     const fields = fen.trim().split(/\s+/);
     const [placement, turn = 'w', castling = '-', ep = '-', half = '0', full = '1', stunned, timers, oldest, contents] = fields;
     const ranks = placement.split('/');
-    const epPattern = /[lL]/.test(placement) ? /^[a-h][2-7]$/ : turn === 'w' ? /^[a-h]6$/ : /^[a-h]3$/;
+    const epPattern = /[lL]/.test(placement) ? epLong : turn === 'w' ? epWhite : epBlack;
     if (fields.length > 10 || ranks.length !== 8 || !/^[wb]$/.test(turn) ||
         !/^(?:-|K?Q?k?q?)$/.test(castling) || (ep !== '-' && !epPattern.test(ep)) ||
         !/^\d+$/.test(half) || !/^[1-9]\d*$/.test(full) ||
@@ -109,6 +115,8 @@ function createRules() {
       }
       if (board.length - start !== 8) throw new Error('Некорректный ряд в FEN');
     }
+    if (size!==8 && (castling!=='-' || board.some((piece,i)=>piece && !onBoard(fileOf(i),rowOf(i)))))
+      throw new Error('Позиция выходит за границы учебной доски');
     const firstWall={};
     if (oldest && oldest!=='-') {
       for (const sq of oldest.split(',')) {
@@ -157,20 +165,26 @@ function createRules() {
       const invalid=()=>{throw new Error('Некорректное содержимое Межника в FEN')};
       function readStack(stack,depth=0) {
         if (!Array.isArray(stack) || !stack.length || depth>64) invalid();
-        return stack.map(({piece,brood,inside})=>{
-          if (typeof piece!=='string' || !PIECE_CODE.test(piece) || !canStore(piece)) invalid();
+        return stack.flatMap(({piece,brood,inside})=>{
+          if (typeof piece!=='string' || !PIECE_CODE.test(piece) || (!canStore(piece) && piece[1]!=='J')) invalid();
           if (brood!=null && (!birdLevel(piece) || !Number.isInteger(brood) ||
               brood<1 || brood>=LAY_INTERVAL)) invalid();
           if (inside && piece[1]!=='M') invalid();
-          return {piece,...(brood && {brood}),...(inside && {inside:readStack(inside,depth+1)})};
+          // Flatten old saves as well as live captures. Jokers grant no movement.
+          if (piece[1]==='M') return inside ? readStack(inside,depth+1) : [];
+          if (piece[1]==='J') return [];
+          return {piece,...(brood && {brood})};
         });
       }
       meals={};
-      for(const [i,stack] of Object.entries(JSON.parse(contents))) {
+      const stacks=Object.entries(JSON.parse(contents));
+      if (!stacks.length) invalid();
+      for(const [i,stack] of stacks) {
         if (String(+i)!==i || board[i]?.[1]!=='M') invalid();
-        meals[i]=readStack(stack);
+        const items=readStack(stack);
+        if (items.length) meals[i]=items;
       }
-      if (!Object.keys(meals).length) invalid();
+      if (!Object.keys(meals).length) meals=undefined;
     }
     return {
       board,
@@ -209,11 +223,11 @@ function createRules() {
     return [ranks.join('/'), pos.turn, pos.castling || '-', pos.ep === null ? '-' : sqName(pos.ep)].join(' ');
   }
 
-  function fenState(pos) {
+  function fenState(pos,includeOrder=true) {
     const encode=values=>Object.entries(values).map(([i,n])=>sqName(+i)+n).join(',');
     const stun=pos.stun ? ' '+encode(pos.stun) : '';
-    if (!pos.brood && !pos.firstWall && !pos.meals) return stun;
-    const queue=['w','b'].map(c=>pos.firstWall?.[c]).filter(i=>i!=null).map(sqName);
+    if (!pos.brood && (!includeOrder || !pos.firstWall) && !pos.meals) return stun;
+    const queue=['w','b'].map(c=>pos.firstWall?.[c]).filter(i=>includeOrder && i!=null).map(sqName);
     return (stun || ' -')+' '+(pos.brood?encode(pos.brood):'-')+
       (queue.length?' '+queue.join(','):pos.meals?' -':'')+(pos.meals?' '+JSON.stringify(pos.meals):'');
   }
@@ -226,7 +240,7 @@ function createRules() {
     // A double step changes repetition rights only when en passant is legal.
     const ep = pos.ep !== null && pseudoMoves(pos).some(move =>
       move.ep && !inCheck(makeMove(pos, move), pos.turn)) ? pos.ep : null;
-    return fenPosition(ep === pos.ep ? pos : { ...pos, ep }) + fenState(pos);
+    return fenPosition(ep === pos.ep ? pos : { ...pos, ep }) + fenState(pos,archive);
   }
 
   // A stone occupies its square but leaves friendly lines of movement open.
@@ -366,8 +380,7 @@ function createRules() {
     return Object.keys(next).length ? next : undefined;
   }
 
-  // Each Mezhnik owns an immutable stack. An eaten Mezhnik keeps its own
-  // contents nested, and a stored bird keeps its remaining cooldown.
+  // Merge both flat stacks without mutating earlier positions or bird cooldowns.
   function advanceMeals(pos,move,removed) {
     if (move.enter) {
       const {from,to}=move, piece=pos.board[from];
@@ -385,9 +398,12 @@ function createRules() {
     const stack=next[from] ?? [];
     if (removed!=null) delete next[removed];
     delete next[from];
-    if (move.swallow) {
-      const brood=pos.brood?.[removed], inside=pos.meals?.[removed];
-      next[to]=[...stack,{piece:move.captured,...(brood && {brood}),...(inside && {inside})}];
+    if (move.swallow && move.captured[1]==='M') {
+      const inherited=pos.meals?.[removed] ?? [];
+      if (stack.length || inherited.length) next[to]=stack.concat(inherited);
+    } else if (move.swallow && canStore(move.captured)) {
+      const brood=pos.brood?.[removed];
+      next[to]=[...stack,{piece:move.captured,...(brood && {brood})}];
     } else if (stack.length) next[to]=stack;
     return Object.keys(next).length ? next : undefined;
   }
@@ -419,13 +435,16 @@ function createRules() {
     }
     const meals=advanceMeals(pos,move,removed);
     const brood=advanceBrood(pos,board,move,removed);
-    // Only a pair needs an age marker. Capturing or dismantling either resets it.
+    // Retain the age marker for old recordings. In live play a pair blocks construction.
     let firstWall=pos.firstWall;
     if (move.wall || move.captured?.[1]==='W') {
       firstWall={...firstWall};
       if (move.captured?.[1]==='W') delete firstWall[move.captured[0]];
       if (move.wall==='build') {
-        if (firstWall[color]!=null) board[firstWall[color]]=null;
+        if (firstWall[color]!=null) {
+          if (!archive) throw new RangeError('На доске уже два своих кирпича');
+          board[firstWall[color]]=null;
+        }
         const survivor=board.indexOf(color+'W');
         if (survivor>=0) firstWall[color]=survivor;
         board[to]=color+'W';
@@ -489,8 +508,8 @@ function createRules() {
   function addPawnMoves(pos, from, moves, kind, copied = false, maxSteps = copied ? 2 : 3) {
     const color = pos.turn;
     const dir = pawnDirection(color);
-    const startRow = color === 'w' ? 6 : 1;
-    const promoRow = color === 'w' ? 0 : 7;
+    const startRow = color === 'w' ? 6 : top+1;
+    const promoRow = color === 'w' ? top : 7;
     const rank = rowOf(from);
     const nextRow = rank + dir;
     const file = fileOf(from);
@@ -606,13 +625,13 @@ function createRules() {
     });
   }
 
-  // Resolve the two mimics into simple movement patterns, without copying
-  // active powers. A stored Joker looks at the Mezhnik's current neighbours.
+  // Only a Joker on the board can copy nearby pieces.
   function storedKinds(stack,kinds) {
     for (const item of stack ?? []) {
       const code=item.piece[1];
       if (code==='M') storedKinds(item.inside,kinds);
-      else if (code==='J' || code==='C') kinds.add('J');
+      else if (code==='J') continue;
+      else if (code==='C') kinds.add('J');
       else kinds.add(PREZIDEN[code]?.moves.toUpperCase() ?? code);
     }
   }
@@ -630,7 +649,6 @@ function createRules() {
         if (code==='M') storedKinds(meals?.[i],kinds);
         else kinds.add(PREZIDEN[code]?.moves.toUpperCase() ?? code);
       }
-      // A nearby Mezhnik might itself contain a Joker. Never recurse into it.
       kinds.delete('J');
     }
     return kinds;
@@ -700,19 +718,13 @@ function createRules() {
   function addVariantMoves(pos, from, kind, moves, copied = false) {
     const limit = copied ? 2 : 7;
     if (kind==='Ф') return addIceJumps(pos.board,from,moves);
-    if (kind==='Æ') {
+    if (kind==='Æ' || kind==='П') {
       return visitKindAttacks(pos.board,from,kind,limit,to=>{
         const target=pos.board[to];
         if (!target) moves.push({from,to});
         else if (canEnter(pos,from,to)) moves.push({from,to,enter:true});
         else if (canCapture(pos.turn,target)) moves.push({from,to,captured:target});
       });
-    }
-    if (kind==='П') {
-      // Generate each neighbouring landing once. The diagonal rays can
-      // still cross the same neighbour and land farther along the line.
-      addPieceMoves(pos,from,'k',moves);
-      return addPassMoves(pos,from,kind,moves,limit,new Set(neighbors[from].adjacent));
     }
     if (passPaths[kind]) return addPassMoves(pos,from,kind,moves,limit);
     if (kind==='E') return;
@@ -742,7 +754,10 @@ function createRules() {
       addPieceMoves(pos, from, 'b', moves, limit, true);
     } else if (kind==='S') {
       addPieceMoves(pos,from,'k',moves);
-      if (copied || !inCheck(pos)) addPieceMoves(pos,from,'n',moves);
+      if (!copied) for (const to of neighbors[from].adjacent) {
+        const captured=pos.board[to];
+        if (captured?.[0]===pos.turn && !isRoyal(captured)) moves.push({from,to,captured,eat:true});
+      }
     } else if (kind==='J' || kind==='M') {
       addMimicMoves(pos,from,moves);
     } else if (kind === 'D') {
@@ -751,8 +766,9 @@ function createRules() {
       for (const to of neighbors[from].adjacent) {
         if (pos.board[to] === wall) moves.push({ from, to, wall: 'step' });
       }
+      const canBuild=archive || pos.firstWall?.[pos.turn]==null;
       for (const to of neighbors[from].ring) {
-        if (!pos.board[to]) moves.push({ from, to, wall: 'build' });
+        if (canBuild && !pos.board[to]) moves.push({ from, to, wall: 'build' });
         else if (pos.board[to] === wall) moves.push({ from, to, wall: 'remove' });
       }
     } else if (kind === 'C') {
@@ -834,7 +850,6 @@ function createRules() {
     const actions=new Set(moves.filter(m=>m.lay || m.wall==='build').map(moveToUci));
     for (const {from,via,mid} of relayRoutes(pos,pos.turn)) {
       const kind=pos.board[from][1];
-      if (kind==='S' && distance(from,via)>1 && inCheck(pos)) continue;
       const exits=[];
       addVariantMoves(mid,via,mid.board[via][1],exits);
       for (const exit of exits) {
@@ -856,7 +871,7 @@ function createRules() {
       if (!piece || colorOf(piece) !== pos.turn || pos.stun?.[from]) continue;
       addVariantMoves(pos, from, piece[1], moves);
     }
-    addCastles(pos, moves);
+    if (size===8) addCastles(pos, moves);
     relayMoves(pos,moves);
     // The victim of a pass capture can be different from the landing square.
     const enemy=other(pos.turn);
@@ -949,7 +964,11 @@ function createRules() {
     for (const color of ['w', 'b']) attackPaths[color + phase] = attackPaths[color + moves.toUpperCase()];
   }
 
-  const passPaths = { O: attackPaths.wR, П: attackPaths.wB };
+  // The Saw jumps directly to its destination. A piece in between never
+  // blocks the second square, even when checking a king or copying the move.
+  const sawSteps=DIRECTIONS.map(([x,y])=>[2*x,2*y]);
+  attackPaths.wП=attackPaths.bП=buildAttackPaths(sawSteps,false);
+  const passPaths = { O: attackPaths.wR };
 
   function visitPaths(board, from, kind, limit, visit, minDistance=1) {
     for (const path of attackPaths[board[from][0] + kind][from]) {
@@ -971,7 +990,6 @@ function createRules() {
       return;
     }
     if (passPaths[kind]) {
-      if (kind==='П') visitPaths(board,from,'K',1,visit);
       // Look past friendly stones for a legal landing beyond the victim.
       const color=board[from][0];
       for (const ray of passPaths[kind][from]) {
@@ -982,7 +1000,7 @@ function createRules() {
           if (board[to]?.[1]==='К' || shielded(board,from,to)) break;
           let next=step+1;
           while (next<end && transparent(board[ray[next]],color)) next++;
-          if ((kind!=='П' || step>0) && next<end && !board[ray[next]]) visit(to);
+          if (next<end && !board[ray[next]]) visit(to);
           if (board[to]) break;
         }
       }
@@ -995,11 +1013,6 @@ function createRules() {
     }
     if (kind==='J') {
       for (const code of mimicKinds(board,from)) visitKindAttacks(board,from,code,7,visit);
-      return;
-    }
-    if (kind==='S') {
-      visitPaths(board,from,'K',1,visit);
-      visitPaths(board,from,'N',1,visit);
       return;
     }
     if (FLOCK.includes(kind)) {
@@ -1129,7 +1142,7 @@ function createRules() {
     return reason ? { over: true, result: '1/2-1/2', reason } : { over: false, result: '*', reason, moves };
   }
 
-  return { visibleStun, isFrozen, mateDiagram, jokerDonors, birdLevel, LAY_INTERVAL, HATCH_TURNS, START_FEN, FILES, PIECE_CODE, MOVE_CODE, colorOf, isPreziden, isRoyal, isPawn, isVariantPiece, movementType, rowOf, sqName, sqIndex, other, abilityArea, parseFEN, toFEN, posKey, findKing, inCheck, castlingRookMove, makeMove, capturedSquare, pseudoMoves, legalMoves, legalTransitions, iterateTransitions, hasLegalMove, visitAttacks, moveToSan, moveFromUci, moveToUci, insufficientMaterial, gameStatus };
+  return { size, visibleStun, isFrozen, mateDiagram, jokerDonors, birdLevel, LAY_INTERVAL, HATCH_TURNS, START_FEN, FILES, PIECE_CODE, MOVE_CODE, colorOf, isPreziden, isRoyal, isPawn, isVariantPiece, movementType, rowOf, sqName, sqIndex, other, abilityArea, parseFEN, toFEN, posKey, findKing, inCheck, castlingRookMove, makeMove, capturedSquare, pseudoMoves, legalMoves, legalTransitions, iterateTransitions, hasLegalMove, visitAttacks, moveToSan, moveFromUci, moveToUci, insufficientMaterial, gameStatus };
 }
 
 if (typeof module !== "undefined") module.exports = createRules;

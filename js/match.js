@@ -1,15 +1,15 @@
 'use strict';
 
-const generateBotArmy=typeof module==='undefined' ? randomArmy : require('./armies.js').randomArmy;
+const lineupRules=typeof module==='undefined' ? {randomArmy,armyCatalog,armyGroup,armyLimit,armyCost} : require('./armies.js');
 const armyCodes = {
-  rook:'R', knight:'N', preziden:'X', bishop:'B', queen:'Q', frichikha:'Ф', amazon:'Æ', joker:'J', grebzberger:'O', saw:'П', mezhnik:'M', chicken:'A',
+  rook:'R', knight:'N', bishop:'B', queen:'Q', frichikha:'Ф', amazon:'Æ', joker:'J', grebzberger:'O', saw:'П', mezhnik:'M', chicken:'A',
   chikipibarunya:'U', pawn:'P', stone:'К', knightPawn:'Р', pedestrian:'I', torpedo:'T', king:'K', dublded:'D', svetogor:'S'
 };
 function layoutError(rules,board) {
   const codes=Object.values(armyCodes);
   if (!Array.isArray(board) || board.length!==64 ||
       !board.every(p=>p===null || (typeof p==='string' && p.length===2 && 'wb'.includes(p[0]) &&
-        codes.includes(p[1]) && p[1]!=='U'))) return 'Проверьте расстановку фигур';
+        codes.includes(p[1]) && !['U','A'].includes(p[1])))) return 'Проверьте расстановку фигур';
   for (const color of ['w','b']) {
     if (board.indexOf(color+'К')!==board.lastIndexOf(color+'К')) return 'В армии может быть только один Камень';
     if (board.filter(p=>p?.[0]===color && rules.isRoyal(p)).length!==1)
@@ -21,7 +21,7 @@ function layoutError(rules,board) {
 }
 
 function createMatch(rules, settings, start, initialPosition, saved) {
-  const {parseFEN, posKey, gameStatus, other, makeMove, moveToSan} = rules;
+  const {parseFEN, posKey, gameStatus, other} = rules;
   const local=settings.local ?? !!settings.secondArmy;
   const human = local || settings.side==='white' ? 'w' : 'b';
   const bot = other(human);
@@ -51,16 +51,23 @@ function createMatch(rules, settings, start, initialPosition, saved) {
       if (army.indexOf('stone')!==army.lastIndexOf('stone')) {
         throw new RangeError('В стартовой армии может быть только один Камень');
       }
-      if (army.indexOf('chicken')!==army.lastIndexOf('chicken')) {
-        throw new RangeError('В стартовой армии может быть только один Чикенбрежник');
-      }
+      if (army.length!==16 || !army[12]) throw new RangeError('Проверьте расстановку фигур');
+
       const front=side==='w'?48:8, back=side==='w'?56:0;
       army.forEach((kind,i)=>{
+        if (kind && !Object.hasOwn(armyCodes,kind)) throw new RangeError('Неизвестная фигура в армии');
+        if (kind) {
+          if (!lineupRules.armyGroup(i).pieces.includes(kind))
+            throw new RangeError('Фигура не подходит для этой клетки');
+        }
         pos.board[(i<8?front:back)+i%8]=kind ? side+armyCodes[kind] : null;
       });
+      // A room validates armies at entry. A price update must not break an active game.
+      if (!settings.acceptedLineups && lineupRules.armyCost(army)>lineupRules.armyLimit)
+        throw new RangeError('Превышен бюджет армии');
     }
     place(settings.army,human);
-    place(local ? settings.secondArmy : settings.botArmy ?? generateBotArmy(),bot);
+    place(local ? settings.secondArmy : settings.botArmy ?? lineupRules.randomArmy(),bot);
   }
 
   let pos = initialPosition ?? opening();
@@ -146,16 +153,17 @@ function createMatch(rules, settings, start, initialPosition, saved) {
     return steps;
   }
   function play(move,now) {
-    if (tick(now) || !status.moves.includes(move)) return null;
+    // Only the room server can flag a player. Confirmed moves may arrive after zero.
+    if (status.over || (!settings.network && tick(now)) || !status.moves.includes(move)) return null;
     return commit(move,now);
   }
-  function commit(move,now) {
+  function commit(move,now,moveRules=rules) {
     const before=snapshot();
-    const san=moveToSan(pos,move,status.moves);
+    const san=moveRules.moveToSan(pos,move,status.moves);
     balance[pos.turn]=remaining(pos.turn,now);
     since=now;
     history.push(key);
-    pos=makeMove(pos,move);
+    pos=moveRules.makeMove(pos,move);
     evaluate();
     log.push({before,move,san,after:snapshot()});
     future.length=0;
@@ -164,6 +172,7 @@ function createMatch(rules, settings, start, initialPosition, saved) {
   // Rebuild the same repetition counts, undo snapshots and bot history as live play.
   // All moves share a timestamp so time spent in the archive is never charged.
   if (saved) {
+    let archiveRules;
     for (const entry of saved.moves) {
       const uci=rules.moveToUci(entry.move);
       let move=status.moves?.find(m=>rules.moveToUci(m)===uci);
@@ -175,7 +184,14 @@ function createMatch(rules, settings, start, initialPosition, saved) {
         const step=status.moves?.find(m=>m.from===from && m.to===to && !m.enter && m.via==null);
         if (step) move={...step,promo};
       }
-      if (!move || tick(start) || !commit(move,start)) throw new RangeError('Не удалось восстановить ход '+entry.san);
+      // Replay a previously recorded replacement without adding it to live or undo moves.
+      let moveRules=rules;
+      if (!move && entry.move.wall==='build' && pos.firstWall?.[pos.turn]!=null) {
+        archiveRules??=(typeof module==='undefined'?createRules:require('./meowing/rules.js'))(rules.size,{archive:true});
+        moveRules=archiveRules;
+        move=archiveRules.moveFromUci(pos,uci);
+      }
+      if (!move || (moveRules===rules && tick(start)) || !commit(move,start,moveRules)) throw new RangeError('Не удалось восстановить ход '+entry.san);
       const last=log.at(-1);
       last.review=entry.review;
       if (entry.balance) {
@@ -191,6 +207,15 @@ function createMatch(rules, settings, start, initialPosition, saved) {
     get canRedo(){return future.length>0},
     get pos(){return pos},
     get status(){return status},
+    syncClocks(clocks,now) {
+      if (!settings.network || !clocks) return;
+      Object.assign(balance,clocks);
+      since=now;
+    },
+    remoteEnd(reason,result,now) {
+      if (settings.variant==='wifi' && ['disconnect','resign','timeout','flagDraw'].includes(reason))
+        finish(reason,result==='1-0'?'w':result==='0-1'?'b':null,now);
+    },
     resign(now){
       const winner=local?other(pos.turn):bot;
       if(!tick(now)) finish('resign',canMate(winner)?winner:null,now);

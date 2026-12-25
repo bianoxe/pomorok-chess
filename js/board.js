@@ -1,5 +1,6 @@
 'use strict';
 
+// Legacy sprites are used only in archived games.
 const prezidenMoves={
   n:{icon:'knight',now:'конь',next:'ладья'},
   r:{icon:'rook',now:'ладья',next:'слон'},
@@ -10,18 +11,19 @@ const prezidenMoves={
 // explaining geometry so a pinned piece gets the actual reason for the miss.
 function explainMove(rules,pos,from,to) {
   const {board,turn}=pos, piece=board[from], target=board[to];
-  const phase=rules.isPreziden(piece) && prezidenMoves[rules.movementType(piece)];
-  const kind=phase ? rules.movementType(piece).toUpperCase() : piece[1], name=rules.sqName(to);
+  const kind=piece[1], name=rules.sqName(to);
   if (pos.stun?.[from]) return 'Фигура оглушена торпедой и пропускает ход.';
   if (kind==='E') return 'Яйцо не ходит. Дождитесь вылупления.';
   if (kind==='W') return 'Кирпичом управляет Дубльдед. Выберите его.';
   if (piece[0]!==turn) return turn==='w'?'Сейчас ход белых.':'Сейчас ход чёрных.';
   if (rules.pseudoMoves(pos).some(m=>m.from===from && m.to===to)) {
+    if (kind==='S') return 'На '+name+' Светогор окажется под ударом.';
     if (rules.isRoyal(piece) && kind!=='D') return 'На '+name+' король окажется под ударом.';
     return rules.inCheck(pos)?'Шах! Этот ход не спасает короля.':'Этот ход оставит своего короля под шахом.';
   }
   if (rules.isFrozen(board,from)) return 'Замороженная фигура может только взять Фричиху, если позволяет её ход.';
   if (kind==='Ф') return 'Фричиха прыгает ровно на две клетки по прямой и только на пустое поле.';
+  if (kind==='S' && !rules.isRoyal(target)) return 'Светогор может шагнуть только на соседнюю клетку, даже если там своя фигура.';
   if (target===turn+'К') return 'Сквозь свой Камень можно пройти, но остановиться на нём нельзя.';
   if (target?.[1]==='К' && !rules.isRoyal(piece)) return 'Камень может взять только вражеский король.';
   if (kind==='К') {
@@ -35,6 +37,8 @@ function explainMove(rules,pos,from,to) {
   const forward=dy*(turn==='w'?-1:1);
   const line=!x || !y, diagonal=x===y;
   if (diagonal && target?.[1]==='Р') return 'Броня защищает пешку-рыцаря от ударов по диагонали.';
+  if (kind==='П') return 'Пила прыгает ровно на две клетки по прямой или диагонали.';
+  if (kind==='D' && distance===2 && !target && pos.firstWall?.[turn]!=null) return 'У тебя уже два кирпича. Сначала убери один из них.';
   const castle=kind==='K' && !y && x===2 && from===(turn==='w'?60:4);
   if (castle) {
     if (rules.inCheck(pos)) return 'При шахе рокировка запрещена.';
@@ -48,9 +52,7 @@ function explainMove(rules,pos,from,to) {
     return 'При рокировке король не может пересекать битое поле.';
   }
   if (kind==='Æ' && distance===1) return 'Амазонка не ходит и не бьёт на восьми соседних клетках.';
-  if (kind==='П' && diagonal && distance>1 && target) return 'Издалека Пила берёт на проходе. Выберите пустую клетку за фигурой.';
   if (kind==='O' && target) return 'Гребзбергер должен остановиться на пустой клетке за фигурой.';
-  if (kind==='S' && rules.inCheck(pos) && x*y===2) return 'Под шахом Светогор не может прыгать конём.';
   if (kind==='Р' && !x && forward>1) return 'Пешка-рыцарь даже в начале шагает только на одну клетку.';
   if ('PTLР'.includes(kind)) {
     if (forward<=0) return 'Пешки ходят только вперёд.';
@@ -69,7 +71,6 @@ function explainMove(rules,pos,from,to) {
     if (pos.brood?.[from] && (diagonal || x*y===2)) return 'Чикенбрежник пока не может отложить новое яйцо.';
     return ['','Первый уровень — шаг по прямой или яйцо по диагонали.','Второй уровень — до двух клеток по прямой или яйцо по диагонали.','Третий уровень — до двух клеток как ферзь или яйцо ходом коня.'][rules.birdLevel(piece)];
   }
-  if (phase) return 'Сейчас Президень ходит как '+phase.now+'. После хода — как '+phase.next+'.';
   return ({
     P:'Пешка идёт на одну клетку, с начальной позиции — на одну или две.',
     T:'Торпеда начинает с хода на одну, две или три клетки вперёд.',
@@ -79,13 +80,24 @@ function explainMove(rules,pos,from,to) {
     N:'Конь ходит буквой «Г» — две клетки в одну сторону и одна вбок.',
     B:'Слон ходит только по диагонали.', R:'Ладья ходит по горизонтали или вертикали.',
     Q:'Ферзь ходит по прямой или по диагонали.', Æ:'Амазонка ходит как ферзь или конь, кроме соседних клеток.',
-    S:'Светогор ходит как король, а вне шаха ещё и как конь.',
     D:'Дубльдед шагает как король и строит стену на пустой клетке через одну.',
     J:'Джокер ходит как король. Среди фигур в квадрате 5×5 нет подходящего хода для копирования.',
-    M:'Межник ходит как король и навсегда получает ходы проглоченных фигур.',
-    П:'Пила ходит и бьёт на любую соседнюю клетку. Дальше одной клетки ходит только по диагонали.',
+    M:'Межник шагает как король. Джокер, пешки и кирпичи не дают ему новых ходов.',
     O:'Гребзбергер идёт по прямой сквозь не более чем одну фигуру.'
   })[kind] ?? 'Для этой фигуры доступны только подсвеченные клетки.';
+}
+
+// Matches and the lesson canvas both use 100 units per square.
+function jokerArc([x,y],[tx,ty],side=8) {
+  const dx=tx-x,dy=ty-y,length=Math.hypot(dx,dy)||1;
+  const mx=(x+tx)/2,my=(y+ty)/2;
+  const bend=Math.min(136,38+.48*length)/length;
+  const bx=dy*bend,by=-dx*bend;
+  // The arc peaks halfway from the midpoint to the control point.
+  const edge=side*100-15;
+  const outside=v=>v<15 || v>edge;
+  const sign=outside(mx+bx/2)||outside(my+by/2)?-1:1;
+  return [mx+sign*bx,my+sign*by];
 }
 
 function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
@@ -94,10 +106,10 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
   const seal=arena.querySelector('.move-seal');
   const kinds={Ф:'frichikha',Æ:'amazon',O:'grebzberger',П:'saw',M:'mezhnik',U:'chikipibarunya',P:'pawn',К:'stone',Р:'knightPawn',I:'pedestrian',T:'torpedo',L:'torpedo',N:'knight',B:'bishop',R:'rook',Q:'queen',K:'king',J:'joker',S:'svetogor',D:'dublded',W:'brick',A:'chicken',F:'chicken2',V:'chicken3',E:'egg'};
   const phaseOf=piece=>rules.isPreziden(piece) && prezidenMoves[rules.movementType(piece)];
-  const image=piece=>rules.isPreziden(piece) ? pieceArt(piece[0],'preziden')+'#'+phaseOf(piece).icon :
+  const image=piece=>rules.isPreziden(piece) ? ('assets/chess/'+(piece[0]==='w'?'white':'black')+'-preziden.svg#')+phaseOf(piece).icon :
     pieceArt(piece[0],kinds[piece[1]]);
   const label=piece=>piece[1]==='W' ? 'Кирпич' : piece[1]==='E' ? 'Яйцо' :
-    rules.isPreziden(piece) ? armyCatalog.preziden.name :
+    rules.isPreziden(piece) ? 'Президень' :
     rules.birdLevel(piece) ? armyCatalog.chicken.name+', уровень '+rules.birdLevel(piece) : armyCatalog[kinds[piece[1]]].name;
   const squares=[], men=new Map();
   let mate;
@@ -108,46 +120,58 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
   // Keep the clocks still. Use the gap below the moves only when the
   // complete explanation fits between the opponent and the notation.
   new ResizeObserver(()=>{
-    if (!warning.isConnected || !motion.phone.matches) return;
+    if (!warning.isConnected || motion.wide.matches) return;
     const seats=warning.parentElement;
     const gap=seats.querySelector('.opponent').getBoundingClientRect().top
       -seats.querySelector('.moves').getBoundingClientRect().bottom;
     warning.classList.toggle('below-moves',gap>=warning.offsetHeight+10);
   }).observe(warning);
   function warn(text) {
+    if (game?.onWarning) return game.onWarning(text);
     clearTimeout(warningTimer);
     warning.textContent=text;
     arena.closest('.game-setup').querySelector('.player').before(warning);
     warningTimer=setTimeout(()=>warning.remove(),3800);
   }
   let game, focus, press, selected=null, options=[], hovered=null, pending=null;
-  const view=i=>game.human==='w'?i:63-i;
+  let rivalFrom=null;
+  const rivalTargets=new Set();
+  // Engine squares keep an eight-file stride even on a smaller training board.
+  const side=rules.size,offset=(8-side)*8,corner=56+side-1;
+  const view=i=>game.human==='w'?i-offset:corner-i;
+  const square=i=>game.human==='w'?i+offset:corner-i;
   const x=i=>view(i)%8, y=i=>view(i)>>3;
   const mine=i=>(game.lessonFrom==null || game.lessonFrom===i) && !game.pos.stun?.[i] &&
     (!rules.isFrozen(game.pos.board,i) || game.status.moves?.some(m=>m.from===i)) && game.pos.board[i]?.[0]===(game.local?game.pos.turn:game.human) && !'WE'.includes(game.pos.board[i][1]);
   const stationary=move=>move.lay || move.wall==='build' || move.wall==='remove';
   const ready=()=>game && !game.status.over && (game.local || game.pos.turn===game.human) && !pending;
+  function canInspectRival(i) {
+    if (!submit || !game || game.status.over || pending || game.tryLesson || game.lessonFrom!=null || i===null) return false;
+    const piece=game.pos.board[i];
+    return !!piece && piece[0]!==(game.local?game.pos.turn:game.human);
+  }
   const transform=(a,b)=>'translate('+a*100+'%,'+b*100+'%)';
   const place=i=>transform(x(i),y(i));
 
   for (let i=0;i<64;i++) {
+    if (i<offset || i%8>=side) continue;
     const el=document.createElement('button');
     el.dataset.square=rules.sqName(i);
     el.tabIndex=-1;
-    squares.push(el);
+    squares[i]=el;
     el.addEventListener('pointerenter',()=>{if(selected!==null && !press?.drag) previewBlast(i)});
     grid.append(el);
     el.addEventListener('focus',()=>focusAt(i));
     el.addEventListener('click',e=>{
       if (mate) return mate.pick(i);
-      if (e.detail===0 && !press && ready()) pick(i);
+      if (e.detail===0 && !press && (ready() || canInspectRival(i) || rivalFrom!==null)) pick(i);
     });
     el.addEventListener('keydown',e=>{
       const a=x(i), b=y(i);
-      const to={ArrowLeft:a? -1:0,ArrowRight:a<7?1:0,ArrowUp:b?-8:0,ArrowDown:b<7?8:0,Home:-a,End:7-a}[e.key];
+      const to={ArrowLeft:a? -1:0,ArrowRight:a<side-1?1:0,ArrowUp:b?-8:0,ArrowDown:b<side-1?8:0,Home:-a,End:side-1-a}[e.key];
       if (to===undefined) return;
       e.preventDefault();
-      squares[view(view(i)+to)].focus({preventScroll:true});
+      squares[square(view(i)+to)].focus({preventScroll:true});
     });
   }
   function focusAt(i) {
@@ -195,7 +219,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
       const name=cell.dataset.square+', '+description+ice+(details?', '+details:'')+(check===i?', шах':'');
       if (cell.getAttribute('aria-label')!==name) cell.setAttribute('aria-label',name);
     });
-    if (game.status.reason==='checkmate' && check>=0) {
+    if (side===8 && game.status.reason==='checkmate' && check>=0) {
       mate=createMateGuide(arena,rules,game.pos,squares,view,label,mateDelay);
       focusAt(check);
     }
@@ -273,8 +297,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
   function effectAt(i,kind) {
     const el=document.createElement('i');
     el.className='landing '+kind;
-    el.style.left=x(i)*12.5+'%';
-    el.style.top=y(i)*12.5+'%';
+    el.style.left=x(i)*100/side+'%';
+    el.style.top=y(i)*100/side+'%';
     layer.append(el);
     return el;
   }
@@ -301,8 +325,15 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     el.dataset.meals=code;
     const strip=document.createElement('span');
     strip.className='meals';
-    if (stack.length>3) strip.textContent='+'+(stack.length-3);
-    for(const {piece} of stack.slice(-3)) {
+    if (stack.length>3) {
+      const columns=Math.max(4,Math.ceil(Math.sqrt(stack.length*2)));
+      strip.style.setProperty('--columns',columns);
+      const rows=Math.ceil(stack.length/columns);
+      strip.style.setProperty('--rows',rows);
+      if (rows===2) strip.classList.add('split');
+      strip.classList.add('many');
+    }
+    for(const {piece} of stack) {
       const icon=document.createElement('i');
       icon.style.backgroundImage='url("'+image(piece)+'")';
       strip.append(icon);
@@ -311,21 +342,32 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     strip.animate([{scale:'.2',opacity:0,translate:'0 65%'},{scale:'1.18',opacity:1,translate:'0 -10%',offset:.68},{scale:'1',translate:'0 0'}],
       {duration:240,delay,fill:'backwards',easing:'ease-out'});
   }
-  function syncPieces(delay=0) {
+  function syncPieces(delay=0,beamDelay=delay) {
     for (const [i,el] of men) {
       if (game.pos.board[i]?.[1]==='M') showMeals(el,game.pos.meals?.[i],delay);
       if (el.dataset.kind) paintBird(el,game.pos.board[i],i,true);
     }
+    syncJokers(beamDelay);
   }
   function createMan(piece,i,pos=game.pos) {
     const el=document.createElement('div');
     el.className='chessman';
     el.style.transform=place(i);
     const img=new Image();
-    img.src=image(piece);
     img.alt='';
     img.draggable=false;
-    el.append(img);
+    if (piece[1]==='П') {
+      // Keep the two SVG layers mounted so starting a jump never swaps images.
+      const body=document.createElement('span'),stand=img.cloneNode();
+      body.className='saw-body';
+      img.src=image(piece)+'#blade-only';
+      stand.src=image(piece)+'#stand-only';
+      body.append(img,stand);
+      el.append(body);
+    } else {
+      img.src=image(piece);
+      el.append(img);
+    }
     if (piece[1]==='M') {
       el.classList.add('mezhnik');
       showMeals(el,pos.meals?.[i]);
@@ -388,19 +430,21 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     return end;
   }
   function load(match,restart,lastMove,mateDelay=0) {
+    clearRival();
     for (const a of seal.getAnimations()) a.cancel();
     warning.remove();
     game=match;
     grid.dataset.side=game.human;
     layer.replaceChildren();
     men.clear();
-    if (!grid.contains(document.activeElement)) focusAt(game.human==='w'?52:12);
+    if (!grid.contains(document.activeElement)) focusAt(game.human==='w'?52:offset+12);
     const army=[];
     game.pos.board.forEach((piece,i)=>{
       const cell=squares[i];
+      if (!cell) return;
       cell.style.order=view(i);
       cell.dataset.rank=x(i)===0 ? cell.dataset.square[1] : '';
-      cell.dataset.file=y(i)===7 ? cell.dataset.square[0] : '';
+      cell.dataset.file=y(i)===side-1 ? cell.dataset.square[0] : '';
       if (!piece) return;
       const el=createMan(piece,i);
       if (piece[0]===game.bot && !lastMove) army.push(el);
@@ -410,6 +454,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
           {translate:'0 0'}],{duration:315,delay,fill:'backwards',easing:'cubic-bezier(.2,.72,.22,1)'});
       }
     });
+    syncJokers(mateDelay);
     refresh(lastMove,0,mateDelay);
     return pour(army);
   }
@@ -497,6 +542,21 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     }
   }
   const travelTime=d=>Math.round(Math.min(490,220+78*Math.sqrt(d)+12*d));
+  const sawTime=distance=>distance>2 ? 550 : 500;
+  function sawFlight(el,a,b,to,duration) {
+    const dx=x(to)-a,dy=y(to)-b;
+    const path=[],spin=[];
+    for(let i=0;i<=32;i++) {
+      const {progress,lift,scale,turn}=motion.sawPose(i/32,dx,dy);
+      path.push({transform:transform(a+dx*progress,b+dy*progress-lift)+' scale('+scale+')'});
+      spin.push({rotate:turn+'turn'});
+    }
+    const flight=el.animate(path,{duration,id:'saw-flight'});
+    const blade=el.lastChild.firstChild.animate(spin,{duration,id:'saw-spin'});
+    if(document.timeline.currentTime!=null) blade.startTime=document.timeline.currentTime;
+    flight.oncancel=()=>blade.cancel();
+    return flight;
+  }
   // Recover the painted position even if the previous move is still in flight.
   function fly(el,to,duration,arc=false,launch=false,walk=false,from=null) {
     if (still()) duration=0;
@@ -510,8 +570,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
         b=y(from);
       } else {
         const rect=el.getBoundingClientRect(), base=layer.getBoundingClientRect();
-        a=8*(rect.left-base.left)/base.width;
-        b=8*(rect.top-base.top)/base.height;
+        a=side*(rect.left-base.left)/base.width;
+        b=side*(rect.top-base.top)/base.height;
       }
     }
     for (const anim of animations) anim.cancel();
@@ -521,7 +581,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     const distance=Math.hypot(a-x(to),b-y(to));
     duration??=Math.min(395,185+Math.sqrt(distance)*78);
     el.style.zIndex=4;
-    const flight=launch ? el.animate([
+    const saw=arc && el.lastChild.classList.contains('saw-body');
+    const flight=saw ? sawFlight(el,a,b,to,duration) : launch ? el.animate([
       {transform:transform(a,b)},
       {transform:transform(a,b),offset:.17,easing:'cubic-bezier(.53,0,.81,.58)'},
       {transform:place(to),offset:.68},{transform:place(to)}
@@ -532,7 +593,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     flight.onfinish=()=>{if(flight.playState==='finished') el.style.zIndex=''};
     const img=el.lastChild;
     for (const anim of img.getAnimations()) if (anim.id==='lift') anim.cancel();
-    if (arc) {
+    if (arc && !saw) {
       const lift=Math.min(19,7+distance*2.1);
       const tilt=Math.sign(x(to)-a)*Math.min(5,1+distance);
       img.animate([{transform:'none'},
@@ -548,6 +609,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     const frozen=new Set();
     for (const el of layer.querySelectorAll('.ice-arrow,.ice-target')) el.remove();
     for (let i=0;i<64;i++) {
+      if (!squares[i]) continue;
       const cold=rules.isFrozen(pos.board,i);
       squares[i].classList.toggle('frozen',cold);
       if (cold) frozen.add(i);
@@ -771,20 +833,23 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     if (last && target && +last.dataset.at===i) return;
     last?.remove();
     if (!target) return;
-    const mark=effectAt(i,'blast-preview');
+    const mark=document.createElement('div');
+    mark.className='blast-preview';
     mark.dataset.at=i;
-    const left=Math.max(0,x(i)-1),top=Math.max(0,y(i)-1);
-    mark.style.left=left*12.5+'%';
-    mark.style.top=top*12.5+'%';
-    mark.style.width=(Math.min(8,x(i)+2)-left)*12.5+'%';
-    mark.style.height=(Math.min(8,y(i)+2)-top)*12.5+'%';
+    mark.setAttribute('aria-hidden','true');
+    for (const cell of rules.abilityArea('wT',i)) {
+      const tile=document.createElement('i');
+      tile.className='landing blast-cell';
+      tile.style.left=x(cell)*100/side+'%';
+      tile.style.top=y(cell)*100/side+'%';
+      mark.append(tile);
+    }
     layer.prepend(mark);
   }
   function wallAction(move) {
     if (move.wall==='step') return 'Шаг на кирпич';
     if (move.wall==='remove') return 'Убрать кирпич';
-    const oldest=game.pos.firstWall?.[game.pos.turn];
-    return oldest==null?'Поставить кирпич':'Поставить кирпич · исчезнет '+rules.sqName(oldest);
+    return 'Поставить кирпич';
   }
 
   // Puff, starbursts and dust all live in the same square-relative effects layer.
@@ -866,7 +931,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
       men.delete(from);
       men.set(to,el);
       moved.add(el);
-      duration=Math.max(duration,travelTime(Math.hypot(x(to)-x(from),y(to)-y(from))));
+      const distance=Math.hypot(x(to)-x(from),y(to)-y(from));
+      duration=Math.max(duration,el.lastChild.classList.contains('saw-body')?sawTime(distance):travelTime(distance));
     }
     for (const {before,move,after} of steps) {
       if (move.wall) {
@@ -903,18 +969,19 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
       if (!moved.has(el) && !revived.has(el)) continue;
       if (el.children.length>1 && el.firstChild.tagName==='IMG') el.firstChild.remove();
       const img=el.lastChild;
-      img.src=image(game.pos.board[i]);
+      if (img.tagName==='IMG') img.src=image(game.pos.board[i]);
       for (const anim of img.getAnimations()) anim.cancel();
       if (moved.has(el)) fly(el,i,duration,true);
       if (revived.has(el)) img.animate([
         {opacity:0,scale:'.55',rotate:'-9deg'},{opacity:1,scale:'1',rotate:'0deg'}
       ],{duration:230,delay:moved.has(el)?0:100,fill:'backwards',easing:'cubic-bezier(.2,.82,.3,1.18)'});
     }
-    syncPieces();
+    syncPieces(0,duration*.8);
     refresh(game.log.at(-1)?.move,0,duration*.8);
     return duration*.8;
   }
   const guide=arena.querySelector('.guide');
+  if (side!==8) guide.setAttribute('viewBox','0 0 '+side*100+' '+side*100);
   function suggest(move) {
     layer.querySelector('.relay-hint')?.remove();
     guide.toggleAttribute('hidden',!move || move.via!=null);
@@ -1006,14 +1073,63 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     return contact+(orbit?148:117);
   }
   // The clipped 5×5 field stays behind the pieces and never intercepts input.
+  // The quiet field belongs to the position, independently of selection effects.
+  let jokerLayout;
+  function syncJokers(duration) {
+    const previous=layer.querySelector('.joker-aura:not(.leaving)');
+    const board=game.pos.board;
+    const fields=[],donors=new Set();
+    board.forEach((piece,i)=>{
+      if (piece?.[1]!=='J') return;
+      const cx=(x(i)+.5)*100,cy=(y(i)+.5)*100;
+      const left=Math.max(2,cx-250),top=Math.max(2,cy-250);
+      const width=Math.min(side*100-2,cx+250)-left,height=Math.min(side*100-2,cy+250)-top;
+      fields.push(`<rect x="${left}" y="${top}" width="${width}" height="${height}" rx="13"/>`);
+      for(const j of rules.jokerDonors(board,i)) {
+        donors.add(j);
+        const start=[(x(j)+.5)*100,(y(j)+.5)*100];
+        const d=`M${start}Q${jokerArc(start,[cx,cy],side)} ${cx} ${cy}`;
+        fields.push(`<g data-donor="${rules.sqName(j)}"><path d="${d}"/><path d="${d}"/><path d="${d}"/><path d="${d}" pathLength="100"/></g>`);
+      }
+    });
+    // Only one gem per piece, even when multiple Jokers borrow its moves.
+    // Attach it to the piece so that a drag or a replay carries the gem along.
+    if (previous || donors.size) for (const [i,el] of men) {
+      let gem=el.querySelector('.copy-gem');
+      if (!donors.has(i)) {gem?.remove();continue}
+      if (!gem) {
+        gem=document.createElement('i');
+        gem.className='copy-gem';
+        gem.setAttribute('aria-hidden','true');
+        el.lastChild.before(gem);
+      }
+      gem.dataset.source=rules.sqName(i);
+    }
+    if(!fields.length) {previous?.remove();return}
+    const markup=fields.join('');
+    if(previous && jokerLayout===markup) return;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','joker-aura');
+    svg.setAttribute('viewBox',`0 0 ${side*100} ${side*100}`);
+    svg.setAttribute('aria-hidden','true');
+    jokerLayout=markup;
+    svg.innerHTML=markup;
+    layer.prepend(svg);
+    if(previous && duration && !still()) {
+      previous.classList.add('leaving');
+      previous.animate([{opacity:1},{opacity:0}],duration).onfinish=()=>previous.remove();
+      svg.animate([{opacity:0},{opacity:1}],duration);
+    } else previous?.remove();
+  }
   function jokerField(i,delay=0,temporary=false) {
     const frame=effectAt(i,'joker-field');
     const loX=Math.max(0,x(i)-2), loY=Math.max(0,y(i)-2);
-    frame.style.left=loX*12.5+'%';
-    frame.style.top=loY*12.5+'%';
-    frame.style.width=(Math.min(8,x(i)+3)-loX)*12.5+'%';
-    frame.style.height=(Math.min(8,y(i)+3)-loY)*12.5+'%';
-    frame.style.transformOrigin=(x(i)-loX+.5)*12.5+'cqw '+(y(i)-loY+.5)*12.5+'cqw';
+    const cell=100/side;
+    frame.style.left=loX*cell+'%';
+    frame.style.top=loY*cell+'%';
+    frame.style.width=(Math.min(side,x(i)+3)-loX)*cell+'%';
+    frame.style.height=(Math.min(side,y(i)+3)-loY)*cell+'%';
+    frame.style.transformOrigin=(x(i)-loX+.5)*cell+'cqw '+(y(i)-loY+.5)*cell+'cqw';
     layer.prepend(frame);
     const keys=[{opacity:0,scale:'.32'},{opacity:1,scale:'1.025',offset:temporary ? .38 : .77},
       {opacity:1,scale:'1',offset:temporary ? .58 : 1}];
@@ -1021,20 +1137,39 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     const show=frame.animate(keys,{delay,duration:temporary?680:275,fill:'backwards',easing:'cubic-bezier(.2,.66,.28,1)'});
     if (temporary) show.onfinish=()=>frame.remove();
     else frame.classList.add('selection-fx');
-    for (const j of rules.jokerDonors(game.pos.board,i)) {
-      const mark=effectAt(j,'copy-gem');
-      mark.animate([{opacity:0,transform:'translateY(-18%) scale(.35)'},
-        {opacity:1,transform:'translateY(2%) scale(1.2)',offset:.55},{opacity:1,transform:'none'}],
-        {duration:240,delay:delay+80+22*Math.hypot(x(j)-x(i),y(j)-y(i)),fill:'backwards'});
-      if (temporary) mark.animate([{opacity:1},{opacity:0}],{delay:delay+490,duration:170,fill:'forwards'}).onfinish=()=>mark.remove();
-      else mark.classList.add('selection-fx');
+  }
+  // Draw the ally into the helmet before the flash on landing.
+  function absorbAlly(el,to,duration,impact) {
+    const halo=effectAt(to,'sun-seal');
+    halo.animate([
+      {opacity:0,scale:'1.12'}, {opacity:1,scale:'.92',offset:.3},
+      {opacity:1,scale:'.2',offset:.63}, {opacity:0,scale:'1.28'}
+    ],{duration}).onfinish=()=>halo.remove();
+    for(let j=0;j<6;j++) {
+      const spark=effectAt(to,'spark');
+      spark.style.color=j%2?'#ffb01d':'#fff6b0';
+      const a=j*Math.PI/3;
+      const orbit=(r,t)=>transform(r*Math.cos(a+t),r*Math.sin(a+t));
+      spark.animate([
+        {opacity:0,transform:orbit(.56,0)+' scale(.3)'},
+        {opacity:1,transform:orbit(.44,.6)+' scale(.88)',offset:.48},
+        {opacity:0,transform:orbit(.05,1.35)+' scale(.2)'}
+      ],{duration:impact+20}).onfinish=()=>spark.remove();
     }
+    el.lastChild.animate([
+      {transform:'none'},
+      {transform:'translateY(-6%) scale(1.17)',offset:.44},
+      {transform:'translateY(6%) scale(1.17,.83)',filter:'brightness(1.6)',offset:.64},
+      {transform:'translateY(-3%) scale(.98,1.05)',offset:.84},
+      {transform:'none'}
+    ],{id:'lift',duration});
+    burst(to,true,impact,'#ffb82b');
   }
   function heroMove(el,kind,from,to,duration,dragged) {
     const dir=x(to)>=x(from)?1:-1;
-    const joker=kind==='J', jump=Math.abs((x(to)-x(from))*(y(to)-y(from)))===2;
-    const height=dragged?12:joker?25:jump?63:16;
-    const tilt=dir*(joker?19:jump?12:5);
+    const joker=kind==='J';
+    const height=dragged?9:joker?25:8;
+    const tilt=dir*(joker?19:4);
     const pose=(y,a,w,h)=>'translateY('+y+'%) rotate('+a+'deg) scale('+w+','+h+')';
     el.lastChild.animate([
       {transform:'none',easing:'ease-out'},
@@ -1068,7 +1203,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     if (dragged) fly(el,to,175);
     else {
       const rect=el.getBoundingClientRect(), base=layer.getBoundingClientRect();
-      const start=transform(8*(rect.left-base.left)/base.width,8*(rect.top-base.top)/base.height);
+      const start=transform(side*(rect.left-base.left)/base.width,side*(rect.top-base.top)/base.height);
       fly(el,to,0);
       el.style.zIndex=5;
       const flight=el.animate([
@@ -1099,10 +1234,12 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
         {transform:pose(.8,.06),opacity:0}],
         {duration:235,delay:Math.max(0,impact-106+Math.abs(side)*22)}).onfinish=()=>streak.remove();
     }
-    const ring=effectAt(cross,'pass-ring');
-    ring.style.color=tint;
-    ring.animate([{opacity:0,scale:'.25'},{opacity:1,scale:'.75',offset:.24},{opacity:0,scale:'1.35'}],
-      {duration:320,delay:Math.max(0,impact-45)}).onfinish=()=>ring.remove();
+    if (!motion.phone.matches || game.pos.board[to]?.[1]!=='O') {
+      const ring=effectAt(cross,'pass-ring');
+      ring.style.color=tint;
+      ring.animate([{opacity:0,scale:'.25'},{opacity:1,scale:'.75',offset:.24},{opacity:0,scale:'1.35'}],
+        {duration:320,delay:Math.max(0,impact-45)}).onfinish=()=>ring.remove();
+    }
     if (move.captured && move.captured[1]!=='W') burst(cross,true,impact,tint);
   }
   // Make the stone recede as the travelling piece passes over its square.
@@ -1132,9 +1269,13 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     const relay=move.via!=null, jelly=before.board[from][1]==='U';
     const passing=!relay && move.cross!=null;
     const hero=!relay && !passing && 'JS'.includes(before.board[from][1]);
+    const absorb=move.eat && before.board[from][1]==='S';
     const walk=before.board[from][1]==='I';
-    const duration=passing?(dragged?310:390+distance*25):move.eat?490:relay?620:jelly?(dragged?280:440):walk ? (dragged?225:distance>2?480:320) : move.launch ? 540 : move.lay ? 440 : hero ? (dragged?340:460) : dragged?185:travelTime(distance);
-    const impact=passing?Math.round(duration*(dragged?.38:.22+.53*Math.hypot(x(move.cross)-x(from),y(move.cross)-y(from))/distance)):move.eat?302:relay?535:move.launch ? Math.round(duration*.68) : move.wall==='build'?400:move.wall || move.captured?.[1]==='W'?155:Math.round(duration*.8);
+    const saw=!relay && !passing && before.board[from][1]==='П';
+    const duration=saw ? (dragged?210:sawTime(distance)) :
+      passing?(dragged?310:390+distance*25):move.eat?490:relay?620:jelly?(dragged?280:440):walk ? (dragged?225:distance>2?480:320) : move.launch ? 540 : move.lay ? 440 : hero ? (dragged?340:460) : dragged?185:travelTime(distance);
+    const impact=saw ? Math.round(duration*(dragged ? .52 : .85)) :
+      passing?Math.round(duration*(dragged?.38:.22+.53*Math.hypot(x(move.cross)-x(from),y(move.cross)-y(from))/distance)):move.eat?302:relay?535:move.launch ? Math.round(duration*.68) : move.wall==='build'?400:move.wall || move.captured?.[1]==='W'?155:Math.round(duration*.8);
     refresh(move,move.launch?impact:0,impact);
     if (before.board.includes(before.turn+'К') && !arena.closest('.learning.quiet-lessons')) {
       if (relay) {
@@ -1147,8 +1288,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     if (move.merge) return mergeBirds(from,to);
     if (!game.local && before.turn===game.bot && !stationary(move)) {
       seal.src=image(before.board[from]);
-      seal.style.left=(x(from)+.5)*12.5+'%';
-      seal.style.top=(y(from)+.5)*12.5+'%';
+      seal.style.left=(x(from)+.5)*100/side+'%';
+      seal.style.top=(y(from)+.5)*100/side+'%';
       seal.animate([{opacity:0,scale:'.72',rotate:'-12deg'},
         {opacity:.42,scale:'1',rotate:'0deg',offset:.18},
         {opacity:.28,scale:'1',rotate:'0deg',offset:.55},
@@ -1168,7 +1309,10 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
       victim.style.zIndex=1;
       const timing={delay:passing?impact-66:move.eat?70:relay?402:dragged?0:Math.round(duration*.43),duration:passing?157:move.eat?225:relay?170:duration*.46,fill:'forwards',easing:'ease-in'};
       const fade=victim.animate([{opacity:getComputedStyle(victim).opacity},{opacity:0}],timing);
-      victim.lastChild.animate(move.eat?[
+      victim.lastChild.animate(absorb?[
+        {scale:'1'}, {scale:'.83 1.15',filter:'brightness(1.8)',offset:.44},
+        {scale:'.04',filter:'brightness(3)'}
+      ]:move.eat?[
         {scale:'1',rotate:'0deg'}, {scale:'.89 1.13',rotate:'-16deg',translate:'0 -26%',offset:.36},
         {scale:'.1',rotate:'89deg',translate:'0 10%'}
       ]:[{scale:'1',rotate:'0deg'},
@@ -1184,7 +1328,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
       else {
         fly(el,to,duration,jump && !move.eat && !hero && !move.launch && !walk && !jelly,
           move.launch,walk,move.promo || dragged ? null : from);
-        if (move.eat) {
+        if (move.eat && !absorb) {
           const tilt=x(to)>=x(from)?1:-1;
           el.lastChild.animate([
             {transform:'none'},
@@ -1199,7 +1343,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
         if (jelly) jellyJump(el,from,to,duration);
         if (move.launch) launchEffects(el,from,to,duration);
       }
-      if (hero) heroMove(el,before.board[from][1],from,to,duration,dragged);
+      if (absorb) absorbAlly(el,to,duration,impact);
+      else if (hero) heroMove(el,before.board[from][1],from,to,duration,dragged);
       if (rules.isPreziden(before.board[from])) {
         const img=el.lastChild;
         img.src=image(game.pos.board[to]);
@@ -1258,7 +1403,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
       ],{duration,easing:'ease-in-out'});
     } else moveMan(move,!dragged);
     if (move.castle) moveMan(rules.castlingRookMove(move),false);
-    syncPieces(move.eat?impact:0);
+    syncPieces(move.eat?impact:0,impact);
     if (!hero && !move.wall && !move.launch) {
       const wake=effectAt(to,'');
       wake.animate([{opacity:0,scale:'.4'},{opacity:.68,scale:'.65',offset:.18},{opacity:0,scale:'1.12'}],
@@ -1273,14 +1418,62 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     hovered=i;
     if (i!==null) squares[i].classList.add('aim');
   }
+  function clearRival() {
+    if (rivalFrom===null) return;
+    const origin=squares[rivalFrom];
+    origin.classList.remove('rival-selected');
+    origin.removeAttribute('aria-pressed');
+    origin.removeAttribute('aria-description');
+    for (const i of rivalTargets) {
+      squares[i].classList.remove('rival-legal','rival-take');
+      squares[i].removeAttribute('aria-description');
+    }
+    rivalFrom=null;
+    rivalTargets.clear();
+    window.demoLog?.emit('choice','rivalMoves',null,null);
+    onSelect?.(null);
+  }
+  function pieceInfo(piece) {
+    const key=rules.birdLevel(piece)?'chicken':kinds[piece[1]];
+    return {name:label(piece),src:image(piece),rule:pieceNotes[key]};
+  }
+  function inspectRival(i) {
+    const same=rivalFrom===i;
+    clear();
+    if (same) return;
+    rivalFrom=i;
+    const {pos,status}=game;
+    const piece=pos.board[i];
+    // En passant only belongs to the side that is actually to move.
+    const moves=piece[0]===pos.turn ? status.moves : rules.legalMoves({...pos,turn:piece[0],ep:null});
+    const origin=squares[i];
+    origin.classList.add('rival-selected');
+    origin.setAttribute('aria-pressed','true');
+    for (const move of moves) {
+      if (move.from!==i || stationary(move) || move.shot) continue;
+      const target=squares[move.to];
+      const take=!!move.captured;
+      if (take) target.classList.remove('rival-legal');
+      if (take || !rivalTargets.has(move.to)) {
+        target.classList.add(take?'rival-take':'rival-legal');
+        target.setAttribute('aria-description',take?'Соперник может взять на этом поле':'Соперник может пойти на это поле');
+      }
+      rivalTargets.add(move.to);
+    }
+    if (!rivalTargets.size) origin.setAttribute('aria-description','Фигура соперника не может переместиться');
+    const info=pieceInfo(piece);
+    if (info.rule) onSelect?.(info);
+    window.demoLog?.emit('choice','rivalMoves',i,null);
+  }
   function clear() {
     warning.remove();
+    clearRival();
     hint(null);
     if (selected===null) return;
+    grid.classList.remove('grebzberger-selected');
     if(!game?.tryLesson)window.demoLog?.emit('unselect');
     for(const el of layer.querySelectorAll('.selection-fx')) el.remove();
     for(const cell of grid.querySelectorAll('.relay-source,.relay-target')) cell.classList.remove('relay-source','relay-target');
-    for(const cell of grid.querySelectorAll('.leap')) cell.classList.remove('leap');
     squares[selected].classList.remove('selected');
     squares[selected].removeAttribute('aria-pressed');
     men.get(selected)?.classList.remove('chosen');
@@ -1316,8 +1509,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     men.get(i).classList.add('chosen');
     const piece=game.pos.board[i];
     const kind=piece[1];
-    const key=rules.isPreziden(piece)?'preziden':rules.birdLevel(piece)?'chicken':kinds[kind];
-    onSelect?.({name:label(piece),src:image(piece),rule:pieceNotes[key]});
+    grid.classList.toggle('grebzberger-selected',kind==='O');
+    if (onSelect) onSelect(pieceInfo(piece));
     if (kind==='J') jokerField(i);
     options=game.status.moves.filter(m=>m.from===i);
     for (const m of options) {
@@ -1327,7 +1520,6 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
         const danger=rules.legalMoves(next).some(reply=>reply.captured && rules.capturedSquare(next,reply)===m.to);
         squares[m.to].classList.toggle('ice-risk',danger);
       }
-      if (kind==='S' && Math.abs((x(m.to)-x(i))*(y(m.to)-y(i)))===2) squares[m.to].classList.add('leap');
       if (m.cross!=null) {
         const mode=m.captured?'capture':'through';
         squares[m.cross].dataset.crossed=mode;
@@ -1337,8 +1529,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
       if (m.eat || m.enter) {
         const cell=squares[m.to];
         cell.dataset.oldTitle=cell.title;
-        cell.dataset.meal='eat';
-        cell.title=m.enter?'Залететь в пасть Межнику':'Съесть · '+mealName(m.captured);
+        cell.dataset.meal=kind==='S'?'sun':'eat';
+        cell.title=kind==='S'?'Съесть свою фигуру и занять её место':m.enter?'Залететь в пасть Межнику':'Съесть · '+mealName(m.captured);
       }
       if (m.lay || m.merge) {
         squares[m.to].dataset.bird=m.lay?'lay':'merge';
@@ -1358,6 +1550,8 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
   }
   function pick(i,dragged=false) {
     const choices=options.filter(m=>m.to===i);
+    if (!dragged && !choices.length && canInspectRival(i)) return inspectRival(i);
+    if (!ready()) return clearRival();
     if (!game.tryLesson && i!==null && !choices.length) {
       const piece=game.pos.board[i];
       if (selected!==null && selected!==i && (dragged || !mine(i))) {
@@ -1383,10 +1577,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
             ice?.animate([{scale:'1'},{scale:'.89'},{scale:'1'}],{duration:210});
           return;
         }
-        const key=rules.isPreziden(piece)?'preziden':rules.birdLevel(piece)?'chicken':kinds[piece[1]];
-        if (onSelect && piece[0]!==game.pos.turn && pieceNotes[key]) {
-          onSelect({name:label(piece),src:image(piece),rule:pieceNotes[key]},true);
-        } else warn(explainMove(rules,game.pos,i,i));
+        warn(explainMove(rules,game.pos,i,i));
         return;
       }
     }
@@ -1416,12 +1607,12 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     else clear();
   }
   function squareAt(e,rect) {
-    const a=Math.floor(8*(e.clientX-rect.left)/rect.width);
-    const b=Math.floor(8*(e.clientY-rect.top)/rect.height);
-    return a>=0 && a<8 && b>=0 && b<8 ? view(a+8*b) : null;
+    const a=Math.floor(side*(e.clientX-rect.left)/rect.width);
+    const b=Math.floor(side*(e.clientY-rect.top)/rect.height);
+    return a>=0 && a<side && b>=0 && b<side ? square(a+8*b) : null;
   }
   function cancel() {
-    const active=!!press || selected!==null || !!pending;
+    const active=!!press || selected!==null || rivalFrom!==null || !!pending;
     const held=men.get(selected);
     if (held?.classList.contains('held')) fly(held,selected);
     press=null;
@@ -1435,13 +1626,15 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
   }
   grid.addEventListener('pointerdown',e=>{
     if (e.button!==0 || !e.isPrimary || press) return;
-    if (!ready()) {
-      if (game && !game.local && !game.status.over && game.pos.turn===game.bot) warn('Ход бота');
-      return;
-    }
+    if (!game) return;
     const rect=grid.getBoundingClientRect();
     const i=squareAt(e,rect);
     if (i===null) return;
+    if (!ready() && !canInspectRival(i)) {
+      if (rivalFrom!==null) clearRival();
+      else if (!game.local && !game.status.over && game.pos.turn===game.bot) warn(game.wifi?'Ход соперника':'Ход бота');
+      return;
+    }
     e.preventDefault();
     squares[i].focus({preventScroll:true});
     grid.setPointerCapture(e.pointerId);
@@ -1456,7 +1649,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
     const dx=e.clientX-p.x, dy=e.clientY-p.y;
     if (!p.drag && Math.hypot(dx,dy)<(e.pointerType==='touch'?7:4)) return;
     if (p.entering) p.rect=grid.getBoundingClientRect();
-    const size=p.rect.width/8;
+    const size=p.rect.width/side;
     const el=men.get(p.i);
     if (!p.drag) {
       p.drag=true;
@@ -1466,7 +1659,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
       el.classList.add('held');
       el.style.zIndex=8;
     }
-    const clamp=n=>Math.min(7.65,Math.max(-.65,n));
+    const clamp=n=>Math.min(side-.35,Math.max(-.65,n));
     el.style.transform=transform(clamp((e.clientX-p.rect.left)/size-.5),clamp((e.clientY-p.rect.top)/size-.5));
     hint(squareAt(e,p.rect));
   });
@@ -1492,6 +1685,7 @@ function createBoard(arena, rules, submit, promote, chooseAction, onSelect) {
   return {load,play,jump,retire,restore,suggest,cancel,image,label,wallAction,clearMate,
     mateCaption(container){mate?.caption(container)},
     highlight(i){focusAt(i);select(i)},
+    inspectRival(i){if (i===null) clearRival();else if (canInspectRival(i)) inspectRival(i)},
     focus(){squares[focus].focus({preventScroll:true})},
     stop(){cancel(); squares.forEach(s=>s.classList.remove('playable','can-move'))}
   };

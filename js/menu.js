@@ -11,12 +11,12 @@ const presentation=$('.presentation'), curtain=$('.curtain');
 const scene=$('.set'), lobbyLight=$('.lobby-light'), distance=$('.distance');
 const lobby=$('.lobby');
 const gameSound=createGameSound(()=>sound.getAttribute('aria-pressed')==='true' && audio);
-let sidebar,setup;
+let setup;
 function prepareLobby(){
   if(setup)return;
-  sidebar=createSidebar(lobby);
-  setup=createSetup(lobby,gameSound);
-  setupPhone(lobby);
+  const sidebar=createSidebar(lobby);
+  setup=createSetup(lobby,gameSound,sidebar);
+  setupDock(lobby,sidebar);
 }
 let inMenu=false, crossing=null;
 const titles=[...$('.titles').children];
@@ -154,7 +154,9 @@ function restoreSound() {
 }
 document.addEventListener('visibilitychange',restoreSound);
 lobby.addEventListener('pointerup',restoreSound,true);
-for (const button of lobby.querySelectorAll('.launch,[data-section=learn],.archive,.replay')) button.addEventListener('click',enableAudio,true);
+lobby.addEventListener('click',event=>{
+  if (event.target.closest('.launch,[data-friend=create],.room-join button,.album-progress,[data-section=progress],[data-section=learn],.archive,.replay')) enableAudio();
+},true);
 const bars=[...sound.children];
 const wave=spring((amplitude,velocity)=>{
   bars.forEach((bar,i)=>{
@@ -342,7 +344,6 @@ function transition(now) {
     window.demoLog?.emit('screen',inMenu?'lobby':'intro');
     if(toMenu) {
       lobby.hidden=false;
-      sidebar.align();
       setup.enter();
     } else {
       document.documentElement.classList.remove('locked');
@@ -372,7 +373,7 @@ if(window.replayView)window.replayView.lobby=on=>{
   document.documentElement.classList.toggle('locked',on);
   presentation.hidden=presentation.inert=on;
   lobby.hidden=lobby.inert=!on;
-  if(on){sidebar.align();setup.enter()}else{resize();request()}
+  if(on){setup.enter()}else{resize();request()}
 };
 play.onclick=()=>cross(true);
 $('.brand').onclick=()=>cross(false);
@@ -410,12 +411,13 @@ function schedule() {
   if(crossing||inMenu)return;
   clearTimeout(settle);
   settle=setTimeout(()=>{
-    if(travel || holding)return;
+    if(travel || holding || draggingIntro())return;
     const at=scrollPosition(), threshold=Math.min(.12,68/step);
     if(Math.abs(at-Math.round(at))<.002)return;
     go(direction>0?Math.ceil(at-threshold):Math.floor(at+threshold));
   },210);
 }
+const draggingIntro=setupMouseScroll(stage,stopTravel,schedule);
 addEventListener('scroll',onScroll,{passive:true});
 addEventListener('wheel',stopTravel,{passive:true});
 addEventListener('touchstart',event=>{
@@ -488,7 +490,7 @@ if (location.hash==='#play-motion') cross(true);
 // Build the hidden editor after the entrance. A quick Play tap can always
 // initialize it synchronously, including on browsers without idle callbacks.
 if(window.requestIdleCallback) setTimeout(()=>{
-  if(!setup && !document.hidden) requestIdleCallback(()=>{
+  if(!setup && !document.hidden && !window.playerProfile?.nickname) requestIdleCallback(()=>{
     if(!travel && !holding && !crossing && !document.hidden) prepareLobby();
   });
 },1200);
