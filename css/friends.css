@@ -310,3 +310,8 @@
 .own-rating:empty {display:none}
 .wifi-game .identity .own-rating {font-size:.87em;white-space:nowrap;flex:none;font-weight:750;font-variant-numeric:tabular-nums}
 .wifi-game #loss-title[data-mmr]::after {content:attr(data-mmr);display:block;font-size:.58em;letter-spacing:0;line-height:1.35}
+.wifi-game .identity strong.verified-seat {display:flex;align-items:center;gap:.23em;min-width:0}
+.wifi-game .identity .verified-seat .seat-nickname {overflow:hidden;text-overflow:ellipsis;min-width:0;color:inherit;font-size:inherit}
+.wifi-game .identity .verified-seat .seat-cat,
+.wifi-game .identity .verified-seat .rating-verified {flex:none}
+.wifi-game .identity .verified-seat .rating-verified {color:white;font-size:.72em}

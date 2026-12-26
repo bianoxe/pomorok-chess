@@ -147,7 +147,8 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     if (!response.ok) throw Object.assign(Error(data.error || instruction),{status:response.status,code:data.code});
     return data;
   }
-  // A player who cannot restore the connection within a minute forfeits the game.
+  const temporaryFailure=e=>!e.status || e.status>=500 || [408,429].includes(e.status);
+  // Only the game server determines a forfeiture.
   const RECONNECT_LIMIT=60000, RECONNECT_RETRY=3000;
   // Only the authenticated seat can read its board. The rules service
   // still handles expired clocks, disconnects, moves and results.
@@ -168,7 +169,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
   }
   function attach(ticket,first) {
     let version=-1,started=false,readyFor,lease,fallback,watching=false,refreshAgain=false,lost=false,renewing=false;
-    let lostAt=0,watchdog=0,reconnect=0,forfeited=false;
+    let lostAt=0,watchdog=0,reconnect=0;
     const link={code:first.code,online:first.online,send,sendMove,leave,cancel:cancelTicket,resume,offline:markLost};
     const token=first.seatTicket || ticket.slice(-32);
     let client,subscription;
@@ -233,10 +234,10 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     }
     function showRestoring() {
       const left=Math.max(0,Math.ceil((RECONNECT_LIMIT-(Date.now()-lostAt))/1000));
-      status(started?'Восстанавливаем связь… '+left+' с':'Восстанавливаем связь…');
+      status(started?(left?'Восстанавливаем связь… '+left+' с':'Ждём ответа сервера…'):'Восстанавливаем связь…');
     }
     function markLost() {
-      if (channel!==link || forfeited || lost) return;
+      if (channel!==link || lost) return;
       lost=true;
       if (!lostAt) lostAt=Date.now();
       if (!watchdog) watchdog=setInterval(tickLoss,500);
@@ -246,28 +247,11 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     function tickLoss() {
       if (channel!==link) return;
       if (!lost) {stopWatch();return}
-      if (Date.now()-lostAt<RECONNECT_LIMIT) {showRestoring();return}
-      void forfeit();
-    }
-    async function forfeit() {
-      if (forfeited) return;
-      forfeited=true;
-      lost=false;lostAt=0;
-      stopWatch();
-      clearInterval(lease);
-      disableFallback();
-      const code=link.code;
-      if (!started) {
-        const online=link.online;
-        detach();
-        if (online) {stopSearchClock();searchRetry.hidden=false}
-        status(online?'Не удалось восстановить связь. Попробуй ещё раз.':'Не удалось восстановить связь.');
-        return;
-      }
-      // Kick the player who could not reconnect and count the game as a loss.
-      const active=game.networkForfeit?.();
+      if (started || Date.now()-lostAt<RECONNECT_LIMIT) {showRestoring();return}
+      const online=link.online;
       detach();
-      if (active) void request(code+token,'resign',{id:link.id},5000).catch(()=>{});
+      if (online) {stopSearchClock();searchRetry.hidden=false}
+      status(online?'Не удалось восстановить связь. Попробуй ещё раз.':'Не удалось восстановить связь.');
     }
     function apply(state) {
       if (!state || link!==channel) return;
@@ -415,12 +399,17 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         args.analysis=values.has('analysis');
       }
       let state;
-      try {state=await request(token,action,args)}
-      catch (e) {
-        const transient=!e.status || e.status>=500;
-        if (ticket!==attempt || !navigator.onLine || !transient) throw e;
-        error('Переподключаемся…');
-        state=await request(token,action,args);
+      const retries=action==='queue'?3:1;
+      for (let index=0;;index++) {
+        if (ticket!==attempt) return;
+        try {
+          state=await request(token,action,args,action==='queue'?12000:8000);
+          break;
+        } catch (e) {
+          if (ticket!==attempt || !navigator.onLine || index>=retries || !temporaryFailure(e)) throw e;
+          error('Переподключаемся…');
+          await new Promise(resolve=>setTimeout(resolve,600*2**index+Math.random()*400));
+        }
       }
       if (ticket!==attempt) {
         if (!state.seatTicket||state.seatTicket===token) {
@@ -439,7 +428,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         remember(null);
       }
       error(e.status || e.message===instruction?e.message:'Не удалось подключиться. Проверь интернет.');
-      if(action==='queue'&&view==='search'&&(!e.status||e.status>=500||e.status===410))searchRetry.hidden=false;
+      if(action==='queue'&&view==='search'&&(temporaryFailure(e)||e.status===410))searchRetry.hidden=false;
       if (view==='join') pin.select();
     } finally {
       if (ticket===attempt) {

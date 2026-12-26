@@ -63,6 +63,28 @@ function createGame(lobby,sound,onExit) {
   let network=null, pendingMove=null;
   const restart=tools.querySelector('.restart');
   const friendIcon=setup.querySelector('[data-mode=friend] svg').cloneNode(true);
+  function seatName(label,name,verified) {
+    if (label.dataset.nickname===name && label.classList.contains('verified-seat')===verified) return;
+    label.dataset.nickname=name;
+    label.classList.toggle('verified-seat',verified);
+    label.textContent=name;
+    if (!verified) return;
+    const cat=document.createElement('span');
+    cat.className='seat-cat';
+    cat.setAttribute('role','img');
+    cat.setAttribute('aria-label','Кот');
+    cat.textContent='🐱';
+    const check=document.createElement('span');
+    check.className='rating-verified';
+    check.setAttribute('role','img');
+    check.setAttribute('aria-label','Подтверждённый профиль');
+    check.title='Подтверждённый профиль';
+    check.textContent='✓';
+    const text=document.createElement('span');
+    text.className='seat-nickname';
+    text.textContent=name;
+    label.replaceChildren(text,cat,check);
+  }
   function networkStatus(message) {
     if (!network) return;
     $('.rival-level').textContent=message || (network.rivalRating!=null?network.rivalRating+' MMR':network.online?'Онлайн':'По сети · '+network.code);
@@ -113,6 +135,10 @@ function createGame(lobby,sound,onExit) {
     }
     if (rebuild) {
       dropPending();
+      if (channel.id!==state.id) {
+        channel.myVerifiedCat=false;
+        channel.rivalVerifiedCat=false;
+      }
       channel.id=state.id;
       const {opts,restored}=roomMatch(channel,state);
       start(opts,restored,state.id+'-'+state.side,true);
@@ -131,8 +157,10 @@ function createGame(lobby,sound,onExit) {
       conclude(0);
     }
     const nickname=state.nickname || window.playerProfile?.nickname || window.demoLog?.nick || 'Вы';
-    $('.player strong').textContent=nickname;
-    $('.opponent strong').textContent=state.rival?.nickname || 'Соперник';
+    channel.myVerifiedCat=state.myVerifiedCat ?? channel.myVerifiedCat ?? false;
+    channel.rivalVerifiedCat=state.rival?.verified_cat ?? channel.rivalVerifiedCat ?? false;
+    seatName($('.player strong'),nickname,channel.myVerifiedCat);
+    seatName($('.opponent strong'),state.rival?.nickname || 'Соперник',channel.rivalVerifiedCat);
     network.rivalRating=state.rival?.rating;
     const rating=state.myRating ?? window.playerProfile?.cachedRating?.rating;
     ownRating.textContent=Number.isInteger(rating)?rating+' MMR':'';
@@ -156,16 +184,6 @@ function createGame(lobby,sound,onExit) {
     if (!ended) modal('error','Комната закрыта','Подключение потеряно.','В меню',leave,'Закрыть',leave);
     rematch.disabled=true;
     if (dialog.dataset.kind==='result') ok.disabled=true;
-  }
-  // The player could not restore the connection for a minute: kick and count a loss.
-  function networkForfeit() {
-    if (!network || !match || ended) return false;
-    dropPending();
-    networkStatus('Связь потеряна');
-    match.remoteEnd('disconnect',match.human==='w'?'0-1':'1-0',performance.now());
-    if (network.online) rematch.querySelector('span').textContent='К режимам';
-    conclude(0);
-    return true;
   }
   let match, settings, worker, ended, seats, reviewing, saveGame, armyReady=0;
   const timers=new Set();
@@ -333,8 +351,8 @@ function createGame(lobby,sound,onExit) {
     $('.rival-level').textContent=theme?theme.name+' · '+options.level+'/10':'';
     if (network) avatar.replaceWith(friendIcon);
     else friendIcon.replaceWith(avatar);
-    $('.opponent strong').textContent=network?(options.online?'Соперник':'Друг'):local?'Чёрные':'Meowing Balls';
-    $('.player strong').textContent=local?'Белые':'Вы · '+(options.side==='black'?'чёрные':'белые');
+    seatName($('.opponent strong'),network?(options.online?'Соперник':'Друг'):local?'Чёрные':'Meowing Balls',false);
+    seatName($('.player strong'),local?'Белые':'Вы · '+(options.side==='black'?'чёрные':'белые'),false);
     tools.querySelector('.exit span').textContent='Пауза';
     room.dataset.color=options.side;
     $('.opponent .taken').setAttribute('aria-label',network?'Взято другом':local?'Взято чёрными':'Взято ботом');
@@ -826,7 +844,7 @@ function createGame(lobby,sound,onExit) {
       }
     }
   });
-  return {start,resume,syncRoom,networkStatus,networkClosed,networkForfeit,
+  return {start,resume,syncRoom,networkStatus,networkClosed,
     closeUnstartedRoom(channel){if (network===channel && !channel.ready) leave()},
     get active(){return !!match},escape(event){
     if (ability.matches(':popover-open')) return true;
