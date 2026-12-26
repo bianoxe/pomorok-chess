@@ -287,7 +287,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       if (!started) {
         if (link.online) stopSearchClock();
         started=true;
-        setLease(10000);
+        setLease(15000);
         openGame(link.online);
       }
       game.syncRoom(link,state);
@@ -307,7 +307,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         return;
       }
       // Rejected actions are not connection problems; keep the player in the room.
-      if (e.status>=400 && e.status<500) {status(e.message || '');return}
+      if (e.status>=400 && e.status<500 && ![408,429].includes(e.status)) {status(e.message || '');return}
       markLost();
     }
     async function send(action,args={}) {
@@ -322,7 +322,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         return {ok:true};
       } catch (e) {
         networkError(e);
-        if (e.status>=400 && e.status<500) {
+        if (e.status>=400 && e.status<500 && ![408,429].includes(e.status)) {
           void refresh();
           return {ok:false,rejected:true};
         }
@@ -361,7 +361,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       fallback=undefined;
     }
     function enableFallback() {
-      fallback??=setInterval(()=>{if (!watching) void refresh()},2200);
+      fallback??=setInterval(()=>{if (!watching && !renewing) void refresh()},4000);
     }
     if (subscription) void client.realtime.setAuth(latestAuth).then(()=>{
       if (channel!==link) return;
@@ -376,7 +376,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
           }
         });
     }).catch(()=>{if (channel===link) enableFallback()});
-    setLease(link.online && !first.ready?6000:10000);
+    setLease(link.online && !first.ready?6000:15000);
     apply(first);
   }
   async function enter(action,previous,army=model.cells) {

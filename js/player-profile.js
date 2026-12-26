@@ -117,7 +117,7 @@ function bindLookPicker(root) {
     return resetting;
   }
   async function checkBlocked(auth) {
-    if(checkedAccount===auth.user_id&&Date.now()-checkedAt<15000)return;
+    if(checkedAccount===auth.user_id&&Date.now()-checkedAt<60000)return;
     const blocked=await request('/rest/v1/rpc/pom_profile_blocked',auth.access_token,{},'POST',4500)
       .catch(()=>null);
     if(blocked===true){
@@ -318,5 +318,5 @@ function bindLookPicker(root) {
   addEventListener('online',()=>schedule(0));
   addEventListener('pageshow',()=>schedule());
   document.addEventListener('visibilitychange',checkCurrentAccount);
-  setInterval(checkCurrentAccount,20000);
+  setInterval(checkCurrentAccount,60000);
 })();
