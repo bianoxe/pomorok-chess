@@ -845,6 +845,7 @@ function createGame(lobby,sound,onExit) {
     }
   });
   return {start,resume,syncRoom,networkStatus,networkClosed,
+    awaitingOpponent(){return !!network && !!match && !ended && (match.pos.turn!==match.human || !!pendingMove)},
     closeUnstartedRoom(channel){if (network===channel && !channel.ready) leave()},
     get active(){return !!match},escape(event){
     if (ability.matches(':popover-open')) return true;
