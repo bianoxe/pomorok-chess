@@ -754,7 +754,7 @@
 :is(.local-game,.wifi-game) .seat time {order:0;margin-left:auto;background:#dce9f9;border-radius:.64em;padding:.25em .58em;font-size:1.18em;font-weight:800;transition:background .24s,color .24s}
 .local-game .seat strong {order:-1}
 :is(.local-game,.wifi-game) .seat.on-move time {background:#183658;color:#fff;animation:tick-in .32s var(--pop)}
-:is(.local-game,.wifi-game) .seat.on-move time.low {background:#c24139}
+:is(.local-game,.wifi-game) .seat time.low {background:#c24139;color:#fff}
 @keyframes tick-in {from {scale:.88}}
 @media(width < 941px) {
   .local-game .duel-tools {grid-template-columns:repeat(4,1fr)}

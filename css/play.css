@@ -546,7 +546,7 @@
   .in-game.local-game .seat .identity {display:flex;gap:7px}
   .in-game:is(.local-game,.wifi-game) .opponent time {background:#375779;color:white}
   .in-game:is(.local-game,.wifi-game) .opponent.on-move time {background:#75f1bb;color:#0d4234}
-  .in-game:is(.local-game,.wifi-game) .opponent.on-move time.low {background:#ba3542;color:white}
+  .in-game:is(.local-game,.wifi-game) .opponent time.low {background:#ba3542;color:white}
   .in-game.local-game .opponent strong::before {box-shadow:0 0 0 1px white}
   .in-game .moves {
     background:#ffffffc9;padding:8px 10px 4px;gap:4px;overflow:hidden;border-radius:15px;

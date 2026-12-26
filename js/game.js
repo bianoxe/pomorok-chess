@@ -232,7 +232,7 @@ function createGame(lobby,sound,onExit) {
       const left=Math.ceil(match.remaining(side,now)/1000);
       const label=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
       if (clock.textContent!==label) clock.textContent=label;
-      clock.classList.toggle('low',left<=15);
+      clock.classList.toggle('low',left<=60);
     }
   }
   function pollClocks() {
