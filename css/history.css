@@ -441,3 +441,21 @@
     .profile-appearance[open] {animation:appearance-enter .25s var(--ease) both}
   }
 }
+
+.rating-table .verified-cat td {
+  background:linear-gradient(108deg,#fff7df 12%,#ffdc7c 44%,#fffcf2 51%,#ffdc7c 58%,#fff7df 88%);
+  background-size:270% 100%;
+  box-shadow:0 2px #d9a542,inset 0 1px #fff9;
+  animation:rating-cat-shine 3.4s ease-in-out infinite;
+  color:#593908;
+}
+@keyframes rating-cat-shine {
+  0%,19% {background-position:100% 0}
+  72%,100% {background-position:0 0}
+}
+.rating-cat {display:grid;place-items:center;width:100%;height:100%;font-size:1.35em}
+.rating-verified {
+  display:inline-grid;place-items:center;vertical-align:middle;
+  width:1.15em;height:1.15em;background:#1566d1;color:white;border-radius:50%;
+  font-size:.83em;font-weight:900;line-height:1;box-shadow:0 0 0 1px #fff;
+}

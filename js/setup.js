@@ -992,6 +992,8 @@ function createRanking(root) {
     for (const row of leaders) {
       const entry=body.insertRow();
       if (row.me) entry.className='my-rank';
+      const featured=row.verified_cat===true;
+      entry.classList.toggle('verified-cat',featured);
       entry.insertCell().textContent=row.place;
       const player=entry.insertCell();
       const identity=document.createElement('div');
@@ -1001,12 +1003,29 @@ function createRanking(root) {
       avatar.className='rating-avatar';
       avatar.dataset.profileColor=look.color;
       const art=new Image();
-      art.src=pieceArt('w',look.avatar);
+      if (!featured) art.src=pieceArt('w',look.avatar);
       art.alt='';
       art.loading='lazy';
-      avatar.append(art);
+      if (featured) {
+        avatar.dataset.profileColor='gold';
+        const cat=document.createElement('span');
+        cat.className='rating-cat';
+        cat.textContent='🐱';
+        cat.setAttribute('role','img');
+        cat.setAttribute('aria-label','Кот');
+        avatar.append(cat);
+      } else avatar.append(art);
       const name=document.createElement('span');
       name.textContent=row.name;
+      if (featured) {
+        const badge=document.createElement('span');
+        badge.className='rating-verified';
+        badge.setAttribute('role','img');
+        badge.setAttribute('aria-label','Подтверждённый профиль');
+        badge.title='Подтверждённый профиль';
+        badge.textContent='✓';
+        name.append(' ',badge);
+      }
       identity.append(avatar,name);
       player.append(identity);
       entry.insertCell().textContent=row.rating;
