@@ -1,6 +1,6 @@
 'use strict';
 
-function createProgression(root,source,tiles,sound,exit,openLesson) {
+function createProgression(root,source,tiles,sound,exit,openLesson,onChange) {
   const islands=[
     {kind:'grebzberger',intro:'enter',opening:'8/8/2b5/pp1pkp2/8/1O1p4/1P1P1P2/RKB2O2',
       steps:[['b3e3','bP','Возьми пешку с шахом']]},
@@ -66,6 +66,7 @@ function createProgression(root,source,tiles,sound,exit,openLesson) {
     } catch {}
   }
   function save() {
+    onChange?.();
     if (window.replayView) return;
     const {key,version,complete,moves}=current;
     try {localStorage.setItem(key,JSON.stringify({version,complete,moves,gameId:current.gameId}));globalThis.playerProfile?.change(key)} catch {}
@@ -276,7 +277,7 @@ function createProgression(root,source,tiles,sound,exit,openLesson) {
       flag.classList.toggle('complete',complete);
       animate(node.querySelector('span'),[{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],380,node===target?100:150+i*80);
     });
-    if (advance && session.status.result==='1-0') {
+    if (advance && session.status.over) {
       animate(current.node.querySelector('i'),[{scale:'.75'},{scale:'1.24',rotate:'-9deg'},{scale:'1',rotate:'0deg'}],690,355);
       animate(current.flag,[{transform:'translateY(21px)',opacity:0},{transform:'none',opacity:1}],580,420);
       if (current.route) animate(current.route,[{strokeDashoffset:'.5',opacity:.3},{strokeDashoffset:'0',opacity:1}],1400,440);
@@ -407,7 +408,8 @@ function createProgression(root,source,tiles,sound,exit,openLesson) {
     $('.chapter-hint').disabled=session.status.over || session.pos.turn!=='w';
     recordBattle?.();
     current.moves=session.status.over?[]:session.log.map(e=>rules.moveToUci(e.move));
-    if (session.status.result==='1-0') current.complete=true;
+    // The island counts as passed after any finished game, including a loss or a draw.
+    if (session.status.over) current.complete=true;
     save();
   }
   function kingMessage(defend) {
@@ -538,6 +540,9 @@ function createProgression(root,source,tiles,sound,exit,openLesson) {
       ui.hidden=true;
     },
     back,
+    remaining() {
+      return islands.reduce((count,island)=>count+(island.complete?0:1),0);
+    },
     drawer(visible) {
       if (ui) ui.inert=visible;
       if (visible) introVoice?.pause();

@@ -737,19 +737,13 @@ function createSetup(lobby, gameSound, navigation) {
     finishEditing();
     start(white ?? selected,white?selected:undefined);
   };
-  let armyIsland,firstTrainingView=false;
+  let armyIsland;
   function openIsland(kind,button) {
     armyIsland={kind,button};
     openChapter(false,true);
   }
   function leaveChapter() {
-    if (!armyIsland) {
-      const first=firstTrainingView;
-      firstTrainingView=false;
-      returnToAlbums(progressAlbum);
-      if (first) wifi.restore();
-      return;
-    }
+    if (!armyIsland) return returnToAlbums(progressAlbum);
     const {button}=armyIsland;
     select('armies',true);
     armyIsland=null;
@@ -761,7 +755,14 @@ function createSetup(lobby, gameSound, navigation) {
     select('learn',!!armyIsland);
     if (practice) return lessons.fromArmy(kind,leaveChapter);
     lessons.fromIsland(kind,finished=>openChapter(finished,!!armyIsland));
-  });
+  },()=>syncGlow());
+  // The training button glows while at least one island is still unfinished.
+  function syncGlow() {
+    const needed=chapter.remaining()>0;
+    root.classList.toggle('islands-left',needed);
+    progressAlbum.classList.toggle('needs-attention',needed);
+  }
+  syncGlow();
   function playPage(page) {
     if (root.dataset.playPage==='chapter' && page!=='chapter') chapter.close();
     if (page) root.dataset.playPage=page;
@@ -933,16 +934,10 @@ function createSetup(lobby, gameSound, navigation) {
   drawer(false);
   return {
     enter() {
-      const firstTraining=window.demoLog?.openFirstTraining;
-      if (firstTraining) {
-        firstTrainingView=true;
-        openChapter();
-        window.demoLog.firstTrainingOpened();
-      } else if (motion.wide.matches) select('play');
-      else if (navigation.section==='progress') openChapter();
-      else select(navigation.section);
+      // Every visit lands on the three-button album menu, never straight into training.
+      select('play');
       root.scrollTop = panel.scrollTop = 0;
-      if (!firstTraining) wifi.restore();
+      wifi.restore();
     },
     idle() {
       // Warm up the hidden catalogue only after the presentation and the

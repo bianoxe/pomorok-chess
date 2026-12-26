@@ -60,6 +60,17 @@
 }
 .album-start {--light:#adffdb;--base:#51e8b1;--letter:#0b433f;--edge-color:#149276}
 .album-progress {--light:#d5baff;--base:#b497fa;--letter:#301e62;--edge-color:#7150c0}
+/* Unfinished islands keep the training album glowing, even with reduced motion. */
+.album-progress.needs-attention {
+  animation:learning-glow 1.9s ease-in-out infinite;
+}
+.album-progress.needs-attention .album-cover {
+  outline:.34cqw solid #ffe577;outline-offset:.28cqw;
+}
+@keyframes learning-glow {
+  0%,100% {filter:drop-shadow(0 0 .45cqw #fff6bd) drop-shadow(0 0 1.5cqw #ffd84d) drop-shadow(0 0 3.1cqw #ffb43cbd)}
+  50% {filter:drop-shadow(0 0 .8cqw #fffde3) drop-shadow(0 0 2.7cqw #ffe45c) drop-shadow(0 0 5.4cqw #ffa51ced)}
+}
 .album-scene {
   position:absolute;inset:0 0 26%;overflow:hidden;
   border-radius:0 0 50% 50% / 0 0 9% 9%;
