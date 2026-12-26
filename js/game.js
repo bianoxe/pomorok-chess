@@ -10,6 +10,9 @@ function createGame(lobby,sound,onExit) {
   const king=$('.fallen img');
   king.onanimationstart=()=>king.classList.remove('settled');
   king.onanimationend=()=>king.classList.add('settled');
+  const ownRating=document.createElement('span');
+  ownRating.className='own-rating';
+  $('.player strong').after(ownRating);
   const title=$('#loss-title');
   title.setAttribute('aria-label',title.textContent);
   title.replaceChildren(...Array.from(title.textContent,(char,i)=>{
@@ -131,6 +134,8 @@ function createGame(lobby,sound,onExit) {
     $('.player strong').textContent=nickname;
     $('.opponent strong').textContent=state.rival?.nickname || 'Соперник';
     network.rivalRating=state.rival?.rating;
+    const rating=state.myRating ?? window.playerProfile?.cachedRating?.rating;
+    ownRating.textContent=Number.isInteger(rating)?rating+' MMR':'';
     networkStatus(!state.ready?'Подключаем соперника…':state.departed?'Соперник вышел':'');
     if (state.ready && !ended) renderTurn();
     if (ended) {
@@ -298,6 +303,9 @@ function createGame(lobby,sound,onExit) {
     // The first game uses the preview. A rematch draws a fresh random army.
     settings=options.randomBotArmy ? {...options,botArmy:null} : options;
     network=options.network || null;
+    ownRating.textContent='';
+    delete title.dataset.mmr;
+    ratingDelta='';
     arena.inert=false;
     lobby.classList.toggle('wifi-game',!!network);
     lobby.classList.toggle('no-analysis',!!network && !options.analysis);
@@ -718,6 +726,17 @@ function createGame(lobby,sound,onExit) {
   $('.to-menu').onclick=leave;
   $('.history').onclick=()=>hideLoss(true);
   summary.onclick=result;
+  let ratingDelta='';
+  addEventListener('profile-games-restored',({detail:game})=>{
+    if (!game?.online || game.id!==network?.id+'-'+game.human) return;
+    ratingDelta=gameRatingText(game);
+    if (!ratingDelta) return;
+    title.dataset.mmr=ratingDelta;
+    if (dialog.open && dialog.dataset.kind==='result') {
+      $('dialog h2').textContent=outcome()[1]+' · '+ratingDelta;
+    }
+    if (Number.isInteger(game.rating)) ownRating.textContent=game.rating+' MMR';
+  });
   function result() {
     reviewing=false;
     if (outcome()[0]==='loss') {
@@ -727,7 +746,7 @@ function createGame(lobby,sound,onExit) {
     }
     const {reason}=match.status;
     const description=network && reason==='resign'?(outcome()[0]==='win'?(network.online?'Соперник сдался':'Друг сдался'):'Вы сдались'):gameReason(reason,match.local,match.pos.turn);
-    modal('result',outcome()[1],description,rematch.querySelector('span').textContent,again,'В меню',leave);
+    modal('result',[outcome()[1],ratingDelta].filter(Boolean).join(' · '),description,rematch.querySelector('span').textContent,again,'В меню',leave);
     ok.disabled=rematch.disabled;
     positionMateTip();
   }

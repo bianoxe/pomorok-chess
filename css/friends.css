@@ -306,3 +306,7 @@
   .room-info button {height:38px}
   .room-wait {gap:10px}
 }
+
+.own-rating:empty {display:none}
+.wifi-game .identity .own-rating {font-size:.87em;white-space:nowrap;flex:none;font-weight:750;font-variant-numeric:tabular-nums}
+.wifi-game #loss-title[data-mmr]::after {content:attr(data-mmr);display:block;font-size:.58em;letter-spacing:0;line-height:1.35}

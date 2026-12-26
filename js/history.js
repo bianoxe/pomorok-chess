@@ -118,6 +118,13 @@ const gameArchive=(()=>{
   return {track,list,clear,restore:(id,record)=>write(id,record,true),modified:id=>modified.get(id) || 0,line:id=>pending.get(id)?.lines ?? read('lines',id)};
 })();
 
+function gameRatingText(game) {
+  if (Number.isInteger(game?.ratingChange)) {
+    return (game.ratingChange>0?'+':'')+game.ratingChange+' MMR';
+  }
+  return game?.ratingLimited?'0 MMR':'';
+}
+
 function createHistory(root,preview,source,play,resume) {
   const $=selector=>root.querySelector(selector);
   const archive=$('.archive'), list=$('.archive-list'), empty=$('.archive-empty');
@@ -129,8 +136,8 @@ function createHistory(root,preview,source,play,resume) {
   const date=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const modes={chapter:'Прогрессия',wifi:'По сети',army:'Своя армия',classic:'Классика',unlimited:'Безграничный'};
   const plural=new Intl.PluralRules('ru');
-  const ratingText=game=>Number.isInteger(game.ratingChange)
-    ?(game.ratingChange>0?'+':'')+game.ratingChange+' Elo':game.ratingLimited?'Без изменения Elo':'';
+  const ratingText=gameRatingText;
+
   const score={'1-0':'1–0','0-1':'0–1','1/2-1/2':'½–½'};
   let board,arena,rules,marks,active=false,version=0,selected,ply=0,positions,buttons,current;
   function opponent(game) {
@@ -170,12 +177,12 @@ function createHistory(root,preview,source,play,resume) {
     when.firstChild.dateTime=new Date(game.at).toISOString();
     when.firstChild.textContent=date.format(game.at);
     when.lastChild.textContent=game.count+' '+({one:'ход',few:'хода'}[plural.select(game.count)]||'ходов');
-    result.firstChild.textContent=outcome(game);
+    result.firstChild.textContent=[outcome(game),ratingText(game)].filter(Boolean).join(' · ');
     const reason=game.variant==='wifi' && game.reason==='resign'?'Сдача партии':gameReason(game.reason,game.local,game.turn);
-    result.lastChild.textContent=[score[game.result],reason,ratingText(game)].filter(Boolean).join(' · ');
+    result.lastChild.textContent=[score[game.result],reason].filter(Boolean).join(' · ');
     if (!game.local && game.result in score && game.result!=='1/2-1/2')
       result.dataset.win=String((game.result==='1-0')===(game.human==='w'));
-    button.setAttribute('aria-label','Смотреть запись · '+[opponent(game),date.format(game.at),outcome(game),info(game)].join(' · '));
+    button.setAttribute('aria-label','Смотреть запись · '+[opponent(game),date.format(game.at),result.firstChild.textContent,info(game)].join(' · '));
     button.onclick=()=>openGame(game,button);
     if (game.result!=='*' || ['wifi','chapter'].includes(game.variant)) return button;
     const row=document.createElement('div');
@@ -316,7 +323,7 @@ function createHistory(root,preview,source,play,resume) {
         positions.push(rules.makeMove(pos,move));
       }
       if (!buttons.length) sheet.textContent='В партии не было ходов';
-      $('.replay h2').textContent=outcome(game);
+      $('.replay h2').textContent=[outcome(game),ratingText(game)].filter(Boolean).join(' · ');
       $('.replay-result').textContent=[score[game.result],game.variant==='wifi' && game.reason==='resign'?'Сдача партии':gameReason(game.reason,game.local,game.turn)].filter(Boolean).join(' · ');
       $('.replay-info').textContent=opponent(game)+' · '+info(game);
       $('.replay-date').textContent=date.format(game.at);

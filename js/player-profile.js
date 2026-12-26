@@ -190,7 +190,7 @@ function bindLookPicker(root) {
           if (row.payload?.games?.online) put('observed:'+slot,row.version);
           if (row.payload===null) put('deleted:'+id,row.version);
           else localStorage.removeItem(prefix+'deleted:'+id);
-          dispatchEvent(new Event('profile-games-restored'));
+          dispatchEvent(new CustomEvent('profile-games-restored',{detail:row.payload?.games}));
         } else {
           if (!personal && localStorage.getItem(slot)!==value) continue;
           if (slot==='appearance' && read('version:appearance')!==localVersion) continue;
