@@ -251,7 +251,7 @@
   min-height:48px;font-size:16px;line-height:1.15;border-radius:14px;
   transition:filter .16s,transform .19s var(--ease),scale .19s var(--ease);
 }
-.game-dialog[data-kind=exit] .dismiss {
+.game-dialog[data-kind=exit] .decision .dismiss {
   color:#293544;background:linear-gradient(#f1f3f6,#d9dfe6);
   box-shadow:0 3px 0 #a6b2c0;
 }
