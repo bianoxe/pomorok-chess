@@ -148,7 +148,24 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     return data;
   }
   // A player who cannot restore the connection within a minute forfeits the game.
-  const RECONNECT_LIMIT=60000, RECONNECT_RETRY=1500;
+  const RECONNECT_LIMIT=60000, RECONNECT_RETRY=3000;
+  // Only the authenticated seat can read its board. The rules service
+  // still handles expired clocks, disconnects, moves and results.
+  async function syncSeat(link,token,heartbeat) {
+    const action=heartbeat?'ping':'watch';
+    const fallback=()=>request(link.code+token,action,{},8000);
+    if (!link.id || !link.ready) return fallback();
+    const {endpoint,key}=window.pomorokReplayConfig;
+    const credential=await window.playerProfile.accessToken();
+    const response=await fetch(endpoint+'/rest/v1/rpc/chess_sync_seat',{
+      method:'POST',signal:AbortSignal.timeout(6000),
+      headers:{apikey:key,Authorization:'Bearer '+credential,'Content-Type':'application/json'},
+      body:JSON.stringify({pin:link.code,ticket:token,match_id:link.id,heartbeat})
+    }).catch(()=>null);
+    if (!response?.ok) return fallback();
+    const state=await response.json();
+    return state ?? fallback();
+  }
   function attach(ticket,first) {
     let version=-1,started=false,readyFor,lease,fallback,watching=false,refreshAgain=false,lost=false,renewing=false;
     let lostAt=0,watchdog=0,reconnect=0,forfeited=false;
@@ -223,7 +240,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       lost=true;
       if (!lostAt) lostAt=Date.now();
       if (!watchdog) watchdog=setInterval(tickLoss,500);
-      if (started && !reconnect) reconnect=setInterval(()=>{if (!watching && !fallback) void refresh()},RECONNECT_RETRY);
+      if (!reconnect) reconnect=setInterval(()=>{if (!watching && !renewing && !fallback) resume()},RECONNECT_RETRY);
       showRestoring();
     }
     function tickLoss() {
@@ -334,7 +351,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       if (watching) {refreshAgain=true;return}
       watching=true;
       try {
-        apply(await request(link.code+token,'watch',{},8000));
+        apply(await syncSeat(link,token,false));
       } catch (e) {networkError(e)}
       finally {
         watching=false;
@@ -348,7 +365,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         if (link.online && !started) {
           apply(await request(link.code+token,'queue',{army:first.army},8000));
         } else {
-          const state=await request(link.code+token,'ping',{},8000);
+          const state=await syncSeat(link,token,true);
           if (state?.id) apply(state);
           else if (lost) {recover();status('');void refresh();return}
           if (lost || state.revision>version || (link.id && !link.ready && !readyFor)) void refresh();
