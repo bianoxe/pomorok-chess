@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="css/sidebar.css?v=19">
   <link rel="stylesheet" href="css/setup.css?v=27">
   <link rel="stylesheet" href="css/bot.css?v=14">
-  <link rel="stylesheet" href="css/armies.css?v=39">
+  <link rel="stylesheet" href="css/armies.css?v=40">
   <link rel="stylesheet" href="css/game.css?v=41">
   <link rel="stylesheet" href="css/learn.css?v=28">
   <link rel="stylesheet" href="css/play.css?v=40">
@@ -24,13 +24,13 @@
   <link rel="stylesheet" href="css/replay.css?v=9">
   <script defer src="js/replay-config.js?v=4"></script>
   <script defer src="js/player-profile.js?v=17"></script>
-  <script defer src="js/replay.js?v=19"></script>
+  <script defer src="js/replay.js?v=20"></script>
   <script defer src="js/feedback-config.js?v=1"></script>
   <script defer src="js/menu-stage.js?v=12"></script>
   <script defer src="js/feedback.js?v=8"></script>
   <script defer src="js/sidebar.js?v=136"></script>
   <script defer src="js/armies.js?v=49"></script>
-  <script defer src="js/army-editor.js?v=159"></script>
+  <script defer src="js/army-editor.js?v=160"></script>
   <script defer src="js/bot.js?v=62"></script>
   <script defer src="js/meowing/rules.js?v=34"></script>
   <script defer src="js/meowing/local-evaluation.js?v=18"></script>
@@ -43,21 +43,21 @@
   <link rel="stylesheet" href="css/mate.css?v=6">
   <script defer src="js/mate-guide.js?v=5"></script>
   <script defer src="js/board.js?v=157"></script>
-  <script defer src="js/game-sound.js?v=62"></script>
+  <script defer src="js/game-sound.js?v=63"></script>
   <script defer src="js/history.js?v=143"></script>
   <script defer src="js/game.js?v=149"></script>
   <script defer src="js/lessons.js?v=18"></script>
   <script defer src="js/pass-script.js?v=37"></script>
   <script defer src="js/pass-stage.js?v=95"></script>
-  <script defer src="js/practice-voice.js?v=3"></script>
-  <script defer src="js/pass-course.js?v=167"></script>
+  <script defer src="js/practice-voice.js?v=4"></script>
+  <script defer src="js/pass-course.js?v=168"></script>
   <script defer src="js/learn.js?v=152"></script>
-  <script defer src="js/progression.js?v=48"></script>
+  <script defer src="js/progression.js?v=49"></script>
   <script defer src="js/vendor/supabase.js?v=2.97.0"></script>
   <script defer src="js/wifi.js?v=24"></script>
-  <script defer src="js/setup.js?v=184"></script>
+  <script defer src="js/setup.js?v=185"></script>
   <script defer src="js/scroll.js?v=1"></script>
-  <script defer src="js/menu.js?v=144"></script>
+  <script defer src="js/menu.js?v=145"></script>
   <link rel="stylesheet" href="css/experience.css?v=26">
   <link rel="stylesheet" href="css/albums.css?v=10">
   <link rel="stylesheet" href="css/play-picker.css?v=4">
@@ -250,12 +250,6 @@
         </button>
       </aside>
       <div class="game-setup">
-        <button class="phone-only phone-sound" aria-label="Звук игры" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>
-            <path d="M16 9q3 3 0 6m3-9q6 6 0 12"/><path d="m16 10 5 5m0-5-5 5"/>
-          </svg>
-        </button>
         <button class="open-nav" aria-label="Открыть меню" aria-expanded="false" aria-controls="navigation">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h13M3 19h18"/></svg>
         </button>
@@ -1029,7 +1023,6 @@
               <button class="guide-back"></button>
               <h2>Гребзбергер</h2>
               <img class="lesson-hero" src="assets/chess/white-grebzberger.svg" alt="" draggable="false">
-              <button class="film-audio lesson-audio"></button>
             </div>
             <div class="pass-modes" role="group" aria-label="Режим урока">
               <button class="film-mode"></button><button class="try-mode"></button>
@@ -1086,7 +1079,6 @@
             <div class="course-head guide-heading">
               <button class="guide-back"></button>
               <h3 id="guide-title"></h3>
-              <button type="button" class="lesson-audio"></button>
               <img class="lesson-hero" alt="" draggable="false">
             </div>
             <div class="guide-topic">
@@ -1352,9 +1344,6 @@
             <button class="dismiss"></button>
             <button class="inspect">Посмотреть доску</button>
           </div>
-          <button class="audio" aria-pressed="true" aria-label="Звук" type="button">
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-          </button>
         </dialog>
       </section>
       </div>

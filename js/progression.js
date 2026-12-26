@@ -144,12 +144,8 @@ function createProgression(root,source,tiles,sound,exit,openLesson) {
     ui=root.querySelector('#chapter-ui').content.firstElementChild.cloneNode(true);
     root.append(ui);
 
-    introVoice=new Audio();
-    const speaker=root.querySelector('.phone-sound');
+    introVoice=gameAudio.voice('intro');
     const silence=()=>introVoice.pause();
-    new MutationObserver(()=>{
-      if (speaker.getAttribute('aria-pressed')!=='true') silence();
-    }).observe(speaker,{attributes:true,attributeFilter:['aria-pressed']});
     document.addEventListener('visibilitychange',()=>{if (document.hidden) silence()});
     motion.phone.addEventListener('change',silence);
     const kings=$('.island-versus').querySelectorAll('img');
@@ -352,7 +348,7 @@ function createProgression(root,source,tiles,sound,exit,openLesson) {
     };
     updateMatch();
     const entering=!session.log.length && !fresh;
-    if (entering && current.intro && !document.hidden && root.querySelector('.phone-sound').getAttribute('aria-pressed')==='true') {
+    if (entering && current.intro && !document.hidden) {
       introVoice.currentTime=0;
       introVoice.play().catch(()=>{});
     }

@@ -245,7 +245,11 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
   const budget = $('.budget'), total = $('.budget-label b'), track = $('.budget-track');
   const deck = $('.deck');
   const gem = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8 6 3h8l4 5-8 10Z" fill="#ffce58" stroke="#8e591e" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 9h12l-6 7Z" fill="#f59d32"/><path d="M6 7 8 5h4" stroke="white" stroke-width="2" fill="none"/></svg>';
-  const entries = Object.values(armyGroups).flatMap(group=>group.pieces);
+  // Air is an editor action. Saved armies, matches and rooms use a real empty square.
+  const catalog={...armyCatalog,air:{name:'Воздух',cost:0}};
+  const canClear=i=>i>=8 && i!==12;
+  const hasLesson=kind=>!!kind && !classicArmy.includes(kind) && kind!=='air';
+  const entries = [...Object.values(armyGroups).flatMap(group=>group.pieces),'air'];
   const cards = {};
   const gestures = new Map();
   let performing=null;
@@ -321,8 +325,9 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
     card.addEventListener('pointerdown',center);
   }
   for (const kind of entries) {
-    const {name}=armyCatalog[kind];
-    const cost=piecePrice(kind,0);
+    const {name}=catalog[kind];
+    const cost=piecePrice(kind,0,catalog);
+    const art=kind==='air'?'':'<img src="'+pieceArt('w',kind)+'" draggable="false" alt="">';
     const card = document.createElement('button');
     card.className='piece-card';
     card.dataset.piece=kind;
@@ -332,7 +337,7 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
       <span class="price">${gem}${cost}</span>
       ${moveGlyph(kind)}
       ${kind==='stone'?'<span class="stone-count">1/1</span>':''}
-      <span class="piece-art"><img src="${pieceArt('w',kind)}" draggable="false" alt=""></span>
+      <span class="piece-art">${art}</span>
       <strong>${name}</strong>
     </span>`;
     bindCardTilt(card);
@@ -422,7 +427,7 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
   help.textContent='?';
   help.onclick=lesson.onclick=event=>{
     const kind=model.cells[selected];
-    if (enabled && kind) openIsland(kind,event.currentTarget);
+    if (enabled && hasLesson(kind)) openIsland(kind,event.currentTarget);
   };
   const notice=document.createElement('span');
   notice.className='slot-warning';
@@ -432,7 +437,7 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
   const heading=$('#slot-group'), coordinate=$('.slot-coordinate');
   const reduced=motion.reduced;
 
-  let enabled=false,selected=8,group=null,picked=false;
+  let enabled=false,selected=8,group=null,choices=[],picked=false;
   const square=i=>'abcdefgh'[i%8]+(i<8?'2':'1');
   // Keep hit targets stationary. Only the copy flies, and the new piece is
   // already in place if navigation or another edit interrupts the flight.
@@ -460,23 +465,24 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
   }
   function describe(kind=model.cells[selected],error='') {
     const current=model.cells[selected];
-    picker.classList.toggle('empty-slot',!current);
+    if (!kind && canClear(selected)) kind='air';
+    picker.classList.toggle('empty-slot',!current && !canClear(selected));
     notice.textContent=!current?error:'';
     const title=document.createElement('strong');
-    title.textContent=kind?armyCatalog[kind].name:'Свободная клетка';
+    title.textContent=kind?catalog[kind].name:'Свободная клетка';
     const text=document.createElement('span');
-    text.textContent=error || shortNotes[kind] || pieceNotes[kind] || '';
+    text.textContent=error || (kind==='air'?'Клетка останется пустой.':shortNotes[kind] || pieceNotes[kind] || '');
     info.classList.toggle('error',!!error);
     info.replaceChildren(title,text);
-    if (current && !error) {
+    if (hasLesson(current) && kind===current && !error) {
       help.setAttribute('aria-label','На остров · '+armyCatalog[current].name);
       info.append(help);
     }
     if (error) return;
-    lesson.hidden=!current;
+    lesson.hidden=!hasLesson(current);
     remove.hidden=!current || selected===12;
     remove.setAttribute('aria-label','Снять с '+square(selected));
-    focus.querySelector('strong').textContent=square(selected)+' · '+(current?armyCatalog[current].name:'Пусто');
+    focus.querySelector('strong').textContent=square(selected)+' · '+(current?armyCatalog[current].name:canClear(selected)?'Воздух':'Пусто');
     const img=focus.querySelector('img');
     img.hidden=!current;
     if (current && img.dataset.kind!==current) {
@@ -488,6 +494,10 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
     }
   }
   function proposal(kind) {
+    if (kind==='air') {
+      const source={kind:model.cells[selected],from:selected};
+      return {source,target:null,result:source.kind?model.preview(source,null):null,error:''};
+    }
     const remove=kind===model.cells[selected] && selected!==12;
     const source={kind,from:remove?selected:null};
     const target=remove?null:selected;
@@ -502,21 +512,22 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
     if (next!==group) {
       group=next;
       if (performing) clearGesture(performing);
-      picker.dataset.count=group.pieces.length;
-      picker.classList.toggle('two-rows',group.pieces.length>3);
-      picker.replaceChildren(...group.pieces.map((kind,i)=>{
+      choices=canClear(selected)?[...group.pieces,'air']:group.pieces;
+      picker.dataset.count=choices.length;
+      picker.classList.toggle('two-rows',choices.length>3);
+      picker.replaceChildren(...choices.map((kind,i)=>{
         cards[kind].style.setProperty('--pick-lag',i*38+'ms');
         return cards[kind];
       }),info);
       if (picker.parentNode!==deck) deck.replaceChildren(picker);
     }
-    for (const kind of group.pieces) {
-      const card=cards[kind],equipped=kind===model.cells[selected];
+    for (const kind of choices) {
+      const card=cards[kind],equipped=kind===(model.cells[selected] || 'air');
       const {error}=proposal(kind);
       const copies=model.cells.filter((piece,i)=>piece===kind && i!==selected).length;
-      const price=formatPrice(piecePrice(kind,copies));
+      const price=formatPrice(piecePrice(kind,copies,catalog));
       card.querySelector('.price').lastChild.textContent=price;
-      card.setAttribute('aria-label',armyCatalog[kind].name+', стоимость '+price);
+      card.setAttribute('aria-label',catalog[kind].name+', стоимость '+price);
       card.setAttribute('aria-pressed',String(equipped));
       card.setAttribute('aria-disabled',String(!!error));
       card.classList.toggle('equipped',equipped);
@@ -554,7 +565,7 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
     if (!motion.phone.matches && !reduced.matches) coordinate.animate([{scale:.85},{scale:1.07},{scale:1}],{duration:220});
   }
   function choosePiece(kind) {
-    if (!enabled || !group.pieces.includes(kind)) return;
+    if (!enabled || !choices.includes(kind)) return;
     const {source,target,result,error}=proposal(kind);
     window.demoLog?.emit('piece',kind,+!!error);
     if (error) {
@@ -564,7 +575,8 @@ function createArmyEditor({root,army,model,paint,guidePicker,finishHint,openIsla
       warning=setTimeout(()=>{showCost();describe()},2300);
       return;
     }
-    if (!reduced.matches) playGesture(cards[kind],kind);
+    if (kind==='air' && !result) return;
+    if (!reduced.matches && kind!=='air') playGesture(cards[kind],kind);
     if (model.apply(source,target)) {
       if (target!==null) finishHint();
       else picked=true;

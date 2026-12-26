@@ -678,7 +678,6 @@ function createSetup(lobby, gameSound, navigation) {
     editor.enable(editing && !visible);
     collection.inert=visible || !editing;
     menu.tabIndex = visible ? -1 : 0;
-    root.querySelector('.phone-sound').inert=visible;
     if (focus) (visible ? sections.querySelector('[aria-current]') : menu).focus({preventScroll:true});
   }
   let editorOrigin,preparation;
@@ -1123,8 +1122,6 @@ function bindProfileAppearance(root) {
 function setupDock(lobby,navigation) {
   const root=lobby.querySelector('.game-setup');
   const sidebar=lobby.querySelector('.sidebar');
-  const audio=root.querySelector('.audio');
-  const speaker=root.querySelector('.phone-sound');
   const feedbackSlot=root.querySelector('.profile-feedback');
   const name=root.querySelector('.profile-name');
   bindProfileAppearance(root);
@@ -1163,23 +1160,6 @@ function setupDock(lobby,navigation) {
     navigation.syncCurrent();
     navigation.align();
   }
-  function syncAudio() {
-    const on=audio.getAttribute('aria-pressed');
-    speaker.setAttribute('aria-pressed',on);
-  }
-  speaker.onclick=()=>audio.click();
-  // Chrome can suppress the next synthetic click right after a fast board
-  // drag. Handle a tap inside this fixed button once, keeping native clicks
-  // for keyboard, assistive technology and mouse.
-  speaker.addEventListener('touchend',event=>{
-    if (!event.cancelable || event.touches.length || event.changedTouches.length!==1) return;
-    const {clientX,clientY}=event.changedTouches[0];
-    if (!speaker.contains(document.elementFromPoint(clientX,clientY))) return;
-    event.preventDefault();
-    speaker.click();
-  },{passive:false});
-  syncAudio();
-  audio.addEventListener('click',syncAudio);
   try {root.classList.toggle('hide-coordinates',localStorage.getItem('pomorok.phone.coordinates')==='false')} catch {}
   motion.wide.addEventListener('change',arrange);
   arrange();

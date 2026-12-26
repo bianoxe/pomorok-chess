@@ -98,17 +98,16 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     bookmarks[bookmarkKey]=bookmark;
     try {localStorage.setItem(storage,JSON.stringify({mask,...bookmarks}));globalThis.playerProfile?.change(storage)} catch {}
   };
-  let stage,session,frame,playing=false,movie=false,muted,clip=null;
+  let stage,session,frame,playing=false,movie=false,clip=null;
   let index=0,chapter=-1,shot=null,time=0,anchor=0,fallback=false;
   let task,started,scene,bad,drag,hover,hint=false,hintAt=0,dragId,wasPlaying=false;
-  const voice=new Audio();
+  const voice=gameAudio.voice('film');
   voice.preload='none';
   const icon=d=>svg('<path d="'+d+'"/>',24);
   const triangle=svg('<path d="M6 4v16l13-8Z" fill="currentColor"/>',24);
   const film=svg('<g stroke-width="1.9"><rect x="2.5" y="7.5" width="19" height="14" rx="3.5" fill="#55c5ff"/><path fill="#fff" d="M10 11v7l6-3.5Z" stroke-width="1.45"/><g class="clapper"><path fill="#fff" d="M2.5 8V5a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v3Z"/><path d="M6 8l3-5m3 5 3-5m3 5 2-4"/></g></g>',24);
   const hand=svg('<g stroke-width="1.8"><path class="tap-rays" d="M3 8H1.5M5 4 3 2m6 1V1m4 3 2-2"/><path class="tap-hand" fill="#ffce61" d="M7 14V7a2 2 0 0 1 4 0v4q1.4-3.4 3.8-1 2.4-1.1 3.6 1.2 3.7-.2 3 4.1L20 20q-.5 2-3 2h-6q-2 0-3.3-1.6l-5-6.1q-.6-3.8 2.5-2.5Z"/></g>',24);
   const example=svg('<path d="M1 12Q12 -4 23 12Q12 28 1 12Z" fill="white"/><circle cx="12" cy="12" r="4.5" fill="#5cc1ff"/><circle cx="12" cy="12" r="1.5" fill="#163155" stroke="none"/>',24);
-  const speaker='<path d="M3 9h4l5-5v16l-5-5H3Z" fill="#5aa9ff"/>';
   const label=(el,name)=>{el.title=name;el.setAttribute('aria-label',name)};
   const control=(el,art,name)=>{
     el.hidden=false;
@@ -152,22 +151,6 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     if(voice.getAttribute('src')!==src) voice.src=src;
     delete panel.dataset.mode;
   }
-  const speakers=root.querySelectorAll('.lesson-audio');
-  const master=document.querySelector('.audio');
-  function mute(value) {
-    if(!panel.hidden)window.demoLog?.emit('mute',+!!value);
-    muted=voice.muted=value;
-    narration.mute(value);
-    for(const button of speakers) {
-      button.innerHTML=svg(speaker+'<path d="'+(muted?'M16 9l6 6m0-6-6 6':'M16 9q3 3 0 6m3-10q6 7 0 14')+'"/>',24);
-      label(button,muted?'Включить звук':'Выключить звук');
-      button.setAttribute('aria-pressed',String(!muted));
-    }
-  }
-  const syncMute=()=>mute(master?.getAttribute('aria-pressed')==='false');
-  syncMute();
-  master?.addEventListener('click',syncMute);
-  for(const button of speakers) button.onclick=()=>mute(!muted);
   function say(text,tone='') {
     if(island() && !movie && panel.dataset.phase==='playing') tone='good';
     panel.dataset.tone=tone;
@@ -330,7 +313,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     }
   }
   function effects(s,before,now) {
-    if(muted || s.rewind || !s.move) return;
+    if(s.rewind || !s.move) return;
     const cross=s.move.cross!=null;
     function cue(at,kind) {
       const mark=(s.at??0)+at/(s.speed??1);
@@ -404,7 +387,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
   }
   function pause() {
     if(!playing) return;
-    window.demoLog?.film('pause',kind,time,chapter,muted);
+    window.demoLog?.film('pause',kind,time,chapter,false);
     playing=false;
     voice.pause();
     cancelAnimationFrame(frame);
@@ -435,14 +418,14 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     if(t>=playbackEnd() || (!fallback && voice.ended)) return finishMovie();
     if (skipCut(t)!==t) seek(t);
     else if (t!==time) drawMovie(t,true);
-    window.demoLog?.film('sync',kind,time,chapter,muted);
+    window.demoLog?.film('sync',kind,time,chapter,false);
     frame=requestAnimationFrame(tick);
   }
   function resume() {
     if(window.replayView){transport();return}
     if(playing || !movie || panel.hidden) return;
     if(time>=playbackEnd()) return finishMovie();
-    window.demoLog?.film('play',kind,time,chapter,muted);
+    window.demoLog?.film('play',kind,time,chapter,false);
     playing=true;
     anchor=performance.now()-time*1000;
     fallback=!!voice.error;
@@ -460,7 +443,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     if(!voice.error) voice.currentTime=t;
     anchor=performance.now()-t*1000;
     drawMovie(t);
-    window.demoLog?.film('seek',kind,time,chapter,muted);
+    window.demoLog?.film('seek',kind,time,chapter,false);
   }
   function watch(t,part=null) {
     // Only a requested exercise example uses the matching detailed chapter.
@@ -638,7 +621,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
     bad={bad:[from,i],badWall,stop:obstruction??(kind==='torpedo'?path[0]:path[1])??i,edge:kind==='grebzberger' && edge,start:performance.now()};
     if(specialPawn && msg===specialPawnHints.armor) bad.armor=i;
     revealAfterMistake();
-    if(!muted) sound('move','b');
+    sound('move','b');
   }
   function revealAfterMistake() {
     if(hint) return;
@@ -743,7 +726,7 @@ function createPassCourse(root,arena,board,rules,sound,showLibrary,reduced,autoN
         action.disabled=false;
         action.dataset.finish=String(complete);
         if(!complete && index+1<drills.length) autoNext(action,()=>practice(index+1));
-        if(!muted && complete) sound('win','w');
+        if(complete) sound('win','w');
         return;
       }
     } else {

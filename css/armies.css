@@ -129,6 +129,12 @@
 .piece-art {
   position:relative;min-height:0;width:92%;height:min(78%,100% - min(17px,var(--row-height) * .19));align-self:end;bottom:2%;
 }
+.piece-card[data-piece=air] .piece-art {display:grid;place-items:center}
+.piece-card[data-piece=air] .piece-art::before {display:none}
+.piece-card[data-piece=air] .piece-art::after {
+  content:"";height:58%;aspect-ratio:1;border:2px dashed #d1e6ffce;border-radius:17%;
+  background:#d1e6ff14;box-shadow:inset 0 2px 5px #16305a29;
+}
 .piece-art::before {
   content:"";position:absolute;bottom:0;left:5%;width:90%;height:15%;
   background:radial-gradient(ellipse,#051328bc,transparent 68%);

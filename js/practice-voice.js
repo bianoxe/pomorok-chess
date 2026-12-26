@@ -11,9 +11,9 @@ function practiceClip(text,island=false) {
 function createPracticeVoice(root) {
   // Reuse one media element so a tap can unlock playback on mobile, including
   // the following reply and result. Works from the local file and LAN server.
-  const player=new Audio();
+  const player=gameAudio.voice('practice');
   const completed='Урок пройден!';
-  let current='',currentIsland=false,muted=false,busy=false,serial=0,timer;
+  let current='',currentIsland=false,busy=false,serial=0,timer;
   function prepare(text,island) {
     player.preload='auto';
     player.src=practiceClip(text.replaceAll('*','').trim(),island);
@@ -33,7 +33,7 @@ function createPracticeVoice(root) {
     stop();
     current=line;
     currentIsland=island;
-    if(!line || muted || document.hidden || root.closest('[hidden],[inert]')) return;
+    if(!line ||  document.hidden || root.closest('[hidden],[inert]')) return;
     const queue=line.startsWith(completed+' ')?[completed,line.slice(completed.length+1)]:[line];
     function next() {
       const token=++serial;
@@ -57,13 +57,5 @@ function createPracticeVoice(root) {
     }
     next();
   }
-  function mute(value) {
-    if(muted===value) return;
-    muted=value;
-    const line=current;
-    stop();
-    if(muted) current=line;
-    else if(line) speak(line,currentIsland);
-  }
-  return {prepare,speak,stop,mute,get busy(){return busy}};
+  return {prepare,speak,stop,get busy(){return busy}};
 }

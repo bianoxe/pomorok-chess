@@ -285,7 +285,7 @@ function startVisit(){
   add([0,'screen','intro']);
   if(armyState)emit('army',...armyState());
   try{
-    emit('sound',+(localStorage.getItem('pomorok.sound')!=='off'));
+    emit('sound',1);
     emit('coords',+(localStorage.getItem('pomorok.phone.coordinates')!=='false'));
   }catch{}
   flush();

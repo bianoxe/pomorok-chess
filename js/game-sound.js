@@ -1,12 +1,73 @@
 'use strict';
 
+// Start during a real gesture, even when a game opens via a dialog or a deep link.
+const gameAudio=(()=>{
+  let context,output,speech;
+  const players=new Map();
+  function connect(player) {
+    // file: media can be played directly but Web Audio may silence it for CORS.
+    if (!speech || location.protocol==='file:') return;
+    try { context.createMediaElementSource(player).connect(speech) } catch {}
+  }
+  function voice(role) {
+    if (!players.has(role)) {
+      const player=new Audio();
+      player.playsInline=true;
+      players.set(role,player);
+      connect(player);
+    }
+    return players.get(role);
+  }
+  function restore() {
+    if (!document.hidden && context && context.state!=='running') context.resume().catch(()=>{});
+  }
+  function unlock(event) {
+    if (!event.isTrusted || document.hidden || window.replayView) return;
+    if (context) return restore();
+    try { if (navigator.audioSession) navigator.audioSession.type='playback' } catch {}
+    const AudioEngine=window.AudioContext || window.webkitAudioContext;
+    if (!AudioEngine) return;
+    try { context=new AudioEngine({latencyHint:'interactive'}) } catch { return }
+    const limiter=context.createDynamicsCompressor();
+    limiter.threshold.value=-5;
+    limiter.knee.value=2;
+    limiter.ratio.value=16;
+    limiter.attack.value=.001;
+    limiter.release.value=.12;
+    limiter.connect(context.destination);
+    output=context.createGain();
+    output.gain.value=2.8;
+    output.connect(limiter);
+    speech=context.createGain();
+    speech.gain.value=1.8;
+    speech.connect(limiter);
+    players.forEach(connect);
+    restore();
+    // WebKit grants playback permission per media element. Prime the same
+    // players the delayed tutorial and the practice replies will reuse.
+    if (navigator.maxTouchPoints && /Apple/.test(navigator.vendor)) {
+      for (const role of ['intro','film','practice']) {
+        const player=voice(role);
+        if (player.getAttribute('src')) continue;
+        player.src='data:audio/wav;base64,UklGRqQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YYAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+        player.play().catch(()=>{});
+      }
+    }
+  }
+  for (const type of ['pointerup','touchend','click','keydown'])
+    window.addEventListener(type,unlock,{capture:true,passive:true});
+  document.addEventListener('visibilitychange',restore);
+  window.addEventListener('focus',restore);
+  return {voice,restore,suspend(){context?.suspend().catch(()=>{})},
+    get context(){return context},get output(){return output}};
+})();
+
 // A struck wooden body plus short, slightly inharmonic overtones.
-// All game cues use the same mute switch.
-function createGameSound(context) {
+function createGameSound() {
   // Public domain recording by alys, trimmed from commons.wikimedia.org/wiki/File:Medium_rooster_crowing.ogg
   const crow=new Audio('assets/sound/rooster.mp3');
   crow.preload='none';
-  let recording,noise;
+  let recording,noise,prepared=false;
   crow.volume=.64;
   const voices=new Set();
   crow.preservesPitch=false;
@@ -18,15 +79,16 @@ function createGameSound(context) {
       voices.clear();
       return;
     }
-    const audio=context();
+    const {context:audio,output}=gameAudio;
     if (!audio || document.hidden) return;
-    if (kind==='prepare') {
+    gameAudio.restore();
+    if (!prepared) {
+      prepared=true;
       // A delayed HTMLMediaElement.play can lose the original tap's permission.
       if (location.protocol!=='file:') {
         fetch(crow.src).then(r=>r.arrayBuffer()).then(bytes=>audio.decodeAudioData(bytes))
           .then(buffer=>{recording=buffer}).catch(()=>{/* Use the media element below. */});
       }
-      return;
     }
     if (kind==='merge') {
       const rate=level===2 ? 1.13 : .96;
@@ -35,7 +97,7 @@ function createGameSound(context) {
         source.buffer=recording;
         source.playbackRate.value=rate;
         volume.gain.value=crow.volume;
-        source.connect(volume).connect(audio.destination);
+        source.connect(volume).connect(output);
         source.onended=()=>voices.delete(source);
         voices.add(source);
         source.start();
@@ -54,7 +116,7 @@ function createGameSound(context) {
       env.gain.setValueAtTime(0,t);
       env.gain.linearRampToValueAtTime(level*1.65*gain,t+.0025);
       env.gain.exponentialRampToValueAtTime(.0001,t+duration);
-      voice.connect(env).connect(audio.destination);
+      voice.connect(env).connect(output);
       voices.add(voice);
       voice.onended=()=>voices.delete(voice);
       voice.start(t);
@@ -80,7 +142,7 @@ function createGameSound(context) {
       env.gain.setValueAtTime(0,start);
       env.gain.linearRampToValueAtTime(volume*gain,start+duration*.24);
       env.gain.exponentialRampToValueAtTime(.001,start+duration);
-      source.connect(filter).connect(env).connect(audio.destination);
+      source.connect(filter).connect(env).connect(output);
       voices.add(source);
       source.onended=()=>voices.delete(source);
       source.start(start,Math.random()*(1-duration),duration);

@@ -3,14 +3,14 @@
 const { layout, ready, render, ease, clamp, mix } = introStage;
 
 const $ = s => document.querySelector(s);
-const stage=$('main'), play=$('#play'), sound=$('.audio');
+const stage=$('main'), play=$('#play');
 const {spring,hover}=motion;
 const signature=$('.signature'), stops=[...document.querySelectorAll('.progress i')];
 const arrows=[...document.querySelectorAll('.presentation nav button')];
 const presentation=$('.presentation'), curtain=$('.curtain');
 const scene=$('.set'), lobbyLight=$('.lobby-light'), distance=$('.distance');
 const lobby=$('.lobby');
-const gameSound=createGameSound(()=>sound.getAttribute('aria-pressed')==='true' && audio);
+const gameSound=createGameSound();
 let setup;
 function prepareLobby(){
   if(setup)return;
@@ -136,43 +136,6 @@ function updateArrows() {
   arrows[0].setAttribute('aria-disabled',at<=0);
   arrows[1].setAttribute('aria-disabled',at>=4);
 }
-
-// Start Web Audio during the user's launch gesture. Menus never play tones.
-let audio;
-try {sound.setAttribute('aria-pressed',String(localStorage.getItem('pomorok.sound')!=='off'))} catch {}
-function enableAudio() {
-  if (sound.getAttribute('aria-pressed')!=='true' || !window.AudioContext) return;
-  if (!audio) {
-    audio=new AudioContext({latencyHint:'interactive'});
-    gameSound('prepare');
-  }
-  if (audio.state!=='running') audio.resume().catch(()=>{});
-}
-// Mobile browsers may interrupt the audio context after a call or app switch.
-function restoreSound() {
-  if (!document.hidden && audio && audio.state!=='running') enableAudio();
-}
-document.addEventListener('visibilitychange',restoreSound);
-lobby.addEventListener('pointerup',restoreSound,true);
-lobby.addEventListener('click',event=>{
-  if (event.target.closest('.launch,[data-friend=create],.room-join button,.album-progress,[data-section=progress],[data-section=learn],.archive,.replay')) enableAudio();
-},true);
-const bars=[...sound.children];
-const wave=spring((amplitude,velocity)=>{
-  bars.forEach((bar,i)=>{
-    const stretch=amplitude*Math.cos(i*1.26)+velocity*.05*Math.sin(i*1.26);
-    bar.style.scale='1 '+Math.max(.32,1+stretch*.88);
-  });
-},480,9);
-hover(sound,on=>{if(on)wave.aim(0,16)});
-sound.addEventListener('click',()=>{
-  const on=sound.getAttribute('aria-pressed')!=='true';
-  sound.setAttribute('aria-pressed',on);
-  try {localStorage.setItem('pomorok.sound',on?'on':'off')} catch {}
-  window.demoLog?.emit('sound',+on);
-  if(on){enableAudio();wave.aim(0,22)}
-  else {gameSound('silence');audio?.suspend();wave.aim(0,-12)}
-});
 
 let step,position=0,target=0,travel,settle,holding=false;
 let lastScroll=0,direction=1;
@@ -481,8 +444,8 @@ function ripple(x,y){
   ],{duration:820,easing:'cubic-bezier(.2,.62,.4,1)'}).onfinish=()=>ring.remove();
 }
 document.addEventListener('pointerleave',()=>{tx=ty=0;request()});
-addEventListener('pagehide',()=>{gameSound('silence');audio?.suspend();stopTravel()});
-addEventListener('pageshow',()=>{if(sound.getAttribute('aria-pressed')==='true')audio?.resume();request()});
+addEventListener('pagehide',()=>{gameSound('silence');gameAudio.suspend();stopTravel()});
+addEventListener('pageshow',()=>{gameAudio.restore();request()});
 addEventListener('resize',resize);
 resize();
 ready().then(request,request);
