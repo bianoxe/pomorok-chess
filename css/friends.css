@@ -96,7 +96,11 @@
 }
 .wifi-game .duel-tools .exit {grid-column:1/-1}
 .wifi-game .rival-level {white-space:normal}
-.wifi-game .identity strong {white-space:nowrap}
+.wifi-game .identity strong {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:isolate}
+.wifi-game .identity .rival-level {flex:none}
+@media(min-width:941px) {
+  .wifi-game .seat .identity:has(time) {grid-template-columns:minmax(0,1fr) auto}
+}
 .wifi-game .loss-actions .rematch:disabled {filter:grayscale(.55)}
 @media(width < 941px) {
   .lobby:not(.in-game) .game-setup[data-play-page=match] .match #match-title {font-size:min(6vw,26px)}

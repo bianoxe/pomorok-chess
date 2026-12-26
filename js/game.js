@@ -62,7 +62,7 @@ function createGame(lobby,sound,onExit) {
   const friendIcon=setup.querySelector('[data-mode=friend] svg').cloneNode(true);
   function networkStatus(message) {
     if (!network) return;
-    $('.rival-level').textContent=message || (network.online?'Онлайн':'По сети · '+network.code);
+    $('.rival-level').textContent=message || (network.rivalRating!=null?network.rivalRating+' MMR':network.online?'Онлайн':'По сети · '+network.code);
   }
   function dropPending() {
     if (pendingMove?.timer) clearTimeout(pendingMove.timer);
@@ -127,6 +127,10 @@ function createGame(lobby,sound,onExit) {
       match.remoteEnd(state.result.reason,state.result.result,performance.now());
       conclude(0);
     }
+    const nickname=state.nickname || window.playerProfile?.nickname || window.demoLog?.nick || 'Вы';
+    $('.player strong').textContent=nickname;
+    $('.opponent strong').textContent=state.rival?.nickname || 'Соперник';
+    network.rivalRating=state.rival?.rating;
     networkStatus(!state.ready?'Подключаем соперника…':state.departed?'Соперник вышел':'');
     if (state.ready && !ended) renderTurn();
     if (ended) {
