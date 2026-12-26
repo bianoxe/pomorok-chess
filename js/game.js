@@ -51,10 +51,6 @@ function createGame(lobby,sound,onExit) {
   const menu=[...lobby.querySelectorAll('.sections,.brand,.idea,.match,.open-nav')];
   const avatar=setup.querySelector('[data-mode=bot] svg').cloneNode(true);
   $('.opponent .identity').prepend(avatar);
-  const resign=document.createElement('button');
-  resign.className='resign';
-  resign.textContent='Сдаться';
-  $('.decision').append(resign);
   let analyst, leaving, previewLabel,marks;
   function placeTools() {
     (motion.wide.matches ? sidebar.querySelector('.nav-stack') : room).append(tools);
@@ -280,6 +276,7 @@ function createGame(lobby,sound,onExit) {
     else friendIcon.replaceWith(avatar);
     $('.opponent strong').textContent=network?(options.online?'Соперник':'Друг'):local?'Чёрные':'Meowing Balls';
     $('.player strong').textContent=local?'Белые':'Вы · '+(options.side==='black'?'чёрные':'белые');
+    tools.querySelector('.exit span').textContent='Пауза';
     room.dataset.color=options.side;
     $('.opponent .taken').setAttribute('aria-label',network?'Взято другом':local?'Взято чёрными':'Взято ботом');
     $('.player .taken').setAttribute('aria-label',local?'Взято белыми':'Взято вами');
@@ -583,7 +580,8 @@ function createGame(lobby,sound,onExit) {
     dialog.dataset.kind=kind;
     if (kind==='result') dialog.dataset.outcome=outcome()[0];
     else delete dialog.dataset.outcome;
-    resign.hidden=kind!=='exit';
+    if (kind==='exit') ok.before(back);
+    else back.before(ok);
     $('dialog h2').textContent=title;
     $('dialog p').textContent=description;
     choices.replaceChildren();
@@ -696,6 +694,7 @@ function createGame(lobby,sound,onExit) {
     closePast();
     stop();
     ended=true;
+    tools.querySelector('.exit span').textContent='В меню';
     saveGame();
     refreshClocks();
     board.stop();
@@ -714,17 +713,13 @@ function createGame(lobby,sound,onExit) {
   function requestEnd() {
     if (ended) return result();
     board.cancel();
-    if (network) return modal('exit',network.online?'Выйти из партии?':'Выйти из комнаты?',network.online?'Выход засчитается как поражение.':'Выход засчитается как сдача партии.',
-      'Выйти в меню',leave,'К партии',()=>board.focus());
-    modal('exit','Выйти в меню?',match.log.length?'Продолжить можно в истории.':'Без ходов партия не сохранится.',
-      'В меню',leave,'К партии',()=>board.focus());
+    modal('exit','Меню партии','', 'Сдаться',surrender,'Продолжить',()=>board.focus());
   }
-  resign.onclick=()=>{
-    dialog.close();
+  function surrender() {
     if (network) return network.send('resign');
     match.resign(performance.now());
     conclude(0);
-  };
+  }
   tools.querySelector('.exit').onclick=()=>ended?leave():requestEnd();
   restart.onclick=()=>{
     if (network) return;

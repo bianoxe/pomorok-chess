@@ -30,3 +30,40 @@
 #demo-access[data-on=true]{color:#116251}
 main.in-menu ~ #demo-access,html.locked #demo-access{display:none}
 
+
+#player-name-title:focus {outline:none}
+#demo-notice .intro-look {margin:0 0 18px}
+#demo-notice .intro-look fieldset {min-width:0;padding:0;margin:12px 0 0;border:0}
+#demo-notice .intro-look legend {margin:0 0 6px;font-size:13px;font-weight:800}
+#demo-notice .intro-avatar summary {
+  min-height:68px;border-radius:13px;cursor:pointer;list-style:none;
+  padding:9px 12px;gap:12px;
+}
+#demo-notice .intro-avatar summary::-webkit-details-marker {display:none}
+#demo-notice .intro-avatar summary::after {
+  content:"";margin-left:auto;width:9px;height:9px;border:solid white;border-width:0 2px 2px 0;
+  transform:translate(-4px,-2px) rotate(45deg);transition:transform .2s var(--ease);
+}
+#demo-notice .intro-avatar[open] summary::after {transform:translate(-4px,2px) rotate(225deg)}
+#demo-notice .intro-avatar img {width:46px;height:46px}
+#demo-notice .intro-avatar b {display:block;font-size:16px;line-height:1.2}
+#demo-notice .intro-avatar small {margin:3px 0 0;color:var(--look-pale)}
+#demo-notice .appearance-colors,#demo-notice .appearance-figures {display:grid}
+#demo-notice .appearance-colors button {
+  background:linear-gradient(140deg,var(--look-dark),var(--look-bright));
+  min-height:42px;padding:0;border-radius:10px;border:2px solid transparent;
+}
+#demo-notice .appearance-colors button[aria-pressed=true] {border-color:#275f9b}
+#demo-notice .intro-avatar .appearance-figures {margin-top:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#demo-notice .appearance-figures button {
+  min-height:55px;padding:4px 2px;border-radius:10px;font-size:10px;line-height:1.12;
+}
+#demo-notice .appearance-figures button[aria-pressed=true] {background:#d3eaff}
+#demo-notice .appearance-figures img {width:min(100%,38px);height:33px}
+#demo-notice .intro-look :is(button,summary):focus-visible {outline:2px solid #174fba;outline-offset:2px}
+:root[data-motion=full] #demo-notice[open]:has(.intro-look:not([hidden])) {
+  animation:appearance-enter .28s cubic-bezier(.2,.8,.2,1) both;
+}
+:root[data-motion=full] #demo-notice .intro-avatar[open] .appearance-figures {
+  animation:appearance-enter .22s var(--ease) both;
+}

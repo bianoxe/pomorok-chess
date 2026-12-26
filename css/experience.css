@@ -366,11 +366,6 @@ img,svg {-webkit-user-drag:none}
 .in-game .duel-tools .restart {color:#77420e}
 .game-dialog .decision button {min-height:44px;font-weight:800}
 .game-dialog[data-kind=restart] .confirm {background:#ffdb92;color:#704009;box-shadow:0 2px 0 #deb263}
-.game-dialog[data-kind=exit] .dismiss {background:#1b416a;color:white}
-.game-dialog .audio {min-height:44px;width:152px;border-radius:22px;gap:3px}
-.game-dialog .audio i {width:3px}
-.game-dialog .audio::after {content:'Звук вкл';font-size:14px;font-weight:800;margin-left:6px}
-.game-dialog .audio[aria-pressed=false]::after {content:'Звук выкл'}
 .archive-empty button {background:#50dfa1;color:#0a4134;box-shadow:0 3px #1eae76}
 .archive-empty button:hover {background:#77ebba}
 .archive-game .watch-record {display:inline-flex;align-items:center;gap:.42em;font-size:.87em;color:#185bb1;font-weight:800;margin-top:.45em}

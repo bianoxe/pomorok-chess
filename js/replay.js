@@ -17,9 +17,17 @@ const browser=/Edg/.test(mobile)?'Edge':/Firefox|FxiOS/.test(mobile)?'Firefox':/
 const device=/Android|iOS/.test(os)?(/Mobile/.test(mobile)&&!/iPad/.test(mobile)?'Телефон':'Планшет'):'ПК';
 const panel=document.createElement('dialog');
 panel.id='demo-notice';
+panel.setAttribute('aria-labelledby','player-name-title');
 panel.innerHTML=`<form id="player-name">
-<strong>Как тебя называть?</strong>
+<strong id="player-name-title" tabindex="-1" autofocus>Как тебя называть?</strong>
 <label class="nick-label">Ник в игре<input name="nickname" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Например, Ладья" required></label>
+<section class="intro-look" aria-label="Оформление профиля" hidden>
+  <details class="intro-avatar">
+    <summary class="appearance-preview"><img alt=""><span><b class="appearance-name"></b><small>Выбрать аватар</small></span></summary>
+    <div class="appearance-figures" role="group" aria-label="Фигура"></div>
+  </details>
+  <fieldset><legend>Цвет профиля</legend><div class="appearance-colors"></div></fieldset>
+</section>
 <div class="share"><input id="policy-check" type="checkbox" name="share" required aria-label="Я подтверждаю политику"><span><label for="policy-check">Я подтверждаю </label><button type="button" id="policy-link" aria-haspopup="dialog">политику</button></span></div>
 <button type="submit" data-yes disabled>Играть</button>
 <button type="button" data-history hidden>Отправить последнюю партию</button><button type="button" data-export hidden>Скачать очередь</button><small role="status"></small></form>`;
@@ -36,7 +44,7 @@ policy.innerHTML=`<strong id="policy-title">Политика игры</strong>
 document.body.append(badge,panel,policy);
 const form=panel.querySelector('form'),field=form.elements.nickname,share=form.elements.share;
 const yes=panel.querySelector('[data-yes]'),download=panel.querySelector('[data-export]');
-const message=panel.querySelector('small'),sendLast=panel.querySelector('[data-history]');
+const message=form.querySelector(':scope > small'),sendLast=panel.querySelector('[data-history]');
 const validNick=s=>/^[A-Za-zА-Яа-яЁё0-9_. -]{1,24}$/.test(s||'')&&!!s.trim();
 let nick=window.playerProfile?.nickname || read('nickname')||'',armyState,movieStart=null,lastFilmTime=0;
 if(!validNick(nick))nick='';
@@ -50,6 +58,8 @@ if(!nick && remote){
     }
   }catch{}
 }
+let lookPicker;
+const lookSection=panel.querySelector('.intro-look');
 let firstTraining=read('first-training')==='pending';
 let enabled=false,profile,session,seq=0,origin,started,events=[],estimate=0,hidden=0,away=0,turn=0;
 let database,flushing=false,retry=0,backoff=0,queued=new Map(),pendingFlush,lastFlush=0;
@@ -72,7 +82,22 @@ function updateBadge(){
 }
 async function notice(){
   field.value=nick;share.checked=enabled;field.setCustomValidity('');
-  panel.querySelector('strong').textContent=enabled?'Профиль игрока':'Как тебя называть?';
+  panel.querySelector('#player-name-title').textContent=enabled?'Профиль игрока':'Как тебя называть?';
+  lookSection.hidden=!!nick;
+  if (!nick && !lookPicker) {
+    lookPicker=bindLookPicker(lookSection);
+    const avatars=profileAvatars(),colors=Object.keys(profileColors);
+    lookPicker.select({
+      avatar:avatars[Math.floor(Math.random()*avatars.length)][0],
+      color:colors[Math.floor(Math.random()*colors.length)]
+    });
+    lookSection.querySelector('.appearance-figures').addEventListener('click',event=>{
+      if (!event.target.closest('[data-look-key=avatar]')) return;
+      const summary=lookSection.querySelector('summary');
+      summary.parentElement.open=false;
+      summary.focus({preventScroll:true});
+    });
+  }
   message.textContent='';lastGame=null;
   panel.showModal();updateBadge();
   try{lastGame=(await gameArchive.list()).items[0];updateBadge()}catch{}
@@ -313,6 +338,7 @@ form.onsubmit=e=>{
   const value=field.value.trim();
   if(!validNick(value)){field.setCustomValidity('От 1 до 24 символов. Используй русские или латинские буквы, цифры, пробел, точку, дефис или подчёркивание.');field.reportValidity();return}
   const entering=!enabled;
+  const look=!nick?lookPicker?.draft:undefined;
   if (!nick) {
     firstTraining=true;
     write('first-training','pending');
@@ -320,7 +346,7 @@ form.onsubmit=e=>{
   const rename=enabled&&nick!==value;
   if(rename&&share.checked){emit('exit');closeGame()}
   nick=value;write('nickname',nick);
-  window.playerProfile?.start(nick);
+  window.playerProfile?.start(nick,look);
   panel.close();
   if(rename)startVisit();
   else begin();

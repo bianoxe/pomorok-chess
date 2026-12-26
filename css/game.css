@@ -243,13 +243,26 @@
 .promote button:is(:hover,:focus-visible) img {transform:translateY(-6%)}
 .promote:empty,.decision p:empty {display:none}
 .game-dialog {pointer-events:auto}
-.game-dialog:not([data-kind=exit]) .audio {display:none}
-.game-dialog .audio {position:static;margin:0 auto 1em;width:2.6em;height:2.6em;color:#2c5485}
-.game-dialog .audio:is(:hover,[aria-pressed=true]) {color:white}
 .decision button:active {scale:.97}
 .decision button:focus-visible {outline-offset:2px;outline-color:#2455ae}
-.decision .resign {background:none;color:#ad2a42}
-[data-kind=exit] .confirm {background:#ffdedf;color:#922038;box-shadow:none}
+[data-kind=exit] .decision {gap:12px}
+[data-kind=exit] .decision h2 {margin:0 0 6px}
+.game-dialog[data-kind=exit] .decision :is(.dismiss,.confirm) {
+  min-height:48px;font-size:16px;line-height:1.15;border-radius:14px;
+  transition:filter .16s,transform .19s var(--ease),scale .19s var(--ease);
+}
+.game-dialog[data-kind=exit] .dismiss {
+  color:#293544;background:linear-gradient(#f1f3f6,#d9dfe6);
+  box-shadow:0 3px 0 #a6b2c0;
+}
+.game-dialog[data-kind=exit] .confirm {
+  color:white;background:linear-gradient(#bf354c,#ac263d);
+  box-shadow:0 3px 0 #81162b;
+}
+.game-dialog[data-kind=exit] .decision button:active {transform:translateY(2px)}
+@media (hover:hover) {
+  .game-dialog[data-kind=exit] .decision button:hover {filter:brightness(1.06)}
+}
 
 /* The score panel turns into the sunset scene without moving the board. */
 .show-loss {

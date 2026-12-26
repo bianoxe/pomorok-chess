@@ -1056,63 +1056,24 @@ function bindProfileAppearance(root) {
   const banner=root.querySelector('.profile-banner');
   const trigger=banner.querySelector('.profile-avatar-button');
   const dialog=root.querySelector('.profile-appearance');
-  const form=dialog.querySelector('form'), preview=dialog.querySelector('.appearance-preview');
+  const form=dialog.querySelector('form');
   const notice=dialog.querySelector('.appearance-status');
-  let draft;
-  function paint(element,look) {
-    element.dataset.profileColor=look.color;
-    element.querySelector('img').src=pieceArt('w',look.avatar);
-  }
+  const picker=bindLookPicker(dialog);
   function showSaved() {
     const look=window.playerProfile?.appearance || profileLook();
-    paint(banner,look);
+    paintProfileLook(banner,look);
     banner.closest('.archive').dataset.profileColor=look.color;
-  }
-  function showDraft() {
-    paint(preview,draft);
-    for (const option of dialog.querySelectorAll('[data-look-key]')) {
-      option.setAttribute('aria-pressed',String(draft[option.dataset.lookKey]===option.value));
-    }
-  }
-  function addOption(target,key,value,label) {
-    const button=document.createElement('button');
-    button.type='button';
-    button.value=value;
-    button.dataset.lookKey=key;
-    if (key==='avatar') {
-      const image=new Image(), name=document.createElement('span');
-      image.src=pieceArt('w',value);
-      image.alt='';
-      name.textContent=label;
-      button.append(image,name);
-    } else {
-      button.dataset.profileColor=value;
-      button.setAttribute('aria-label',label);
-      button.title=label;
-    }
-    button.onclick=()=>{
-      draft[key]=value;
-      showDraft();
-    };
-    target.append(button);
-  }
-  const colors=dialog.querySelector('.appearance-colors');
-  for (const [value,label] of Object.entries(profileColors)) addOption(colors,'color',value,label);
-  const figures=dialog.querySelector('.appearance-figures');
-  for (const [value,{name,enabled}] of Object.entries(armyCatalog)) {
-    if (enabled!==false) addOption(figures,'avatar',value,name);
   }
   dialog.addEventListener('keydown',event=>{if (event.key==='Escape') event.stopPropagation()});
   trigger.onclick=()=>{
-    draft={...(window.playerProfile?.appearance || profileLook())};
+    picker.select(window.playerProfile?.appearance || profileLook());
     notice.textContent='';
-    showDraft();
     dialog.showModal();
   };
   form.onsubmit=event=>{
     if (event.submitter?.value!=='save') return;
     event.preventDefault();
-    try {window.playerProfile.saveAppearance(draft);dialog.close()}
+    try {window.playerProfile.saveAppearance(picker.draft);dialog.close()}
     catch {notice.textContent='Не удалось сохранить оформление на устройстве.'}
   };
   addEventListener('profile-appearance',showSaved);

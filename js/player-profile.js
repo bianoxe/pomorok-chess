@@ -7,6 +7,62 @@ function profileLook(value) {
     color:Object.hasOwn(profileColors,color)?color:'blue'};
 }
 
+function profileAvatars() {
+  return Object.entries(armyCatalog).filter(([,piece])=>piece.enabled!==false);
+}
+function paintProfileLook(preview,look) {
+  preview.dataset.profileColor=look.color;
+  const image=preview.querySelector('img');
+  const source=pieceArt('w',look.avatar);
+  if (image.getAttribute('src')===source) return;
+  image.src=source;
+  return image;
+}
+function bindLookPicker(root) {
+  const preview=root.querySelector('.appearance-preview');
+  const name=preview.querySelector('.appearance-name');
+  const buttons=[];
+  let draft,animation;
+  function select(look,animate=false) {
+    draft=profileLook(look);
+    const image=paintProfileLook(preview,draft);
+    if (name) name.textContent=armyCatalog[draft.avatar].name;
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed',String(draft[button.dataset.lookKey]===button.value));
+    }
+    if (animate && image && !motion.reduced.matches) {
+      animation?.cancel();
+      animation=image.animate([{scale:.87,opacity:.58},{scale:1.05,opacity:1,offset:.68},{scale:1}],
+        {duration:255,easing:'cubic-bezier(.18,.78,.32,1)'});
+    }
+  }
+  function addOption(target,key,value,label) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.value=value;
+    button.dataset.lookKey=key;
+    if (key==='avatar') {
+      const image=new Image(), name=document.createElement('span');
+      image.src=pieceArt('w',value);
+      image.alt='';
+      name.textContent=label;
+      button.append(image,name);
+    } else {
+      button.dataset.profileColor=value;
+      button.setAttribute('aria-label',label);
+      button.title=label;
+    }
+    button.onclick=()=>select({...draft,[key]:value},true);
+    target.append(button);
+    buttons.push(button);
+  }
+  const colors=root.querySelector('.appearance-colors');
+  const figures=root.querySelector('.appearance-figures');
+  for (const [value,label] of Object.entries(profileColors)) addOption(colors,'color',value,label);
+  for (const [value,{name}] of profileAvatars()) addOption(figures,'avatar',value,name);
+  return {select,get draft(){return draft}};
+}
+
 (() => {
   'use strict';
   const config=window.pomorokReplayConfig;
@@ -237,8 +293,9 @@ function profileLook(value) {
     refresh(){schedule(0)},
     get status(){return status},
     get nickname(){return read('nickname')},
-    start(name) {
+    start(name,look) {
       try {
+        if (look) this.saveAppearance(look);
         if (read('nickname')!==name) {put('nickname',name);change('nickname')}
         if (base && !read('appearance') && !read('auth')) {
           let localLook;
