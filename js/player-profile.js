@@ -117,14 +117,15 @@ function bindLookPicker(root) {
     return resetting;
   }
   async function checkBlocked(auth) {
-    if(checkedAccount===auth.user_id&&Date.now()-checkedAt<60000)return;
-    const blocked=await request('/rest/v1/rpc/pom_profile_blocked',auth.access_token,{},'POST',4500)
+    const visible=!document.hidden;
+    if(checkedAccount===auth.user_id&&Date.now()-checkedAt<30000)return;
+    const blocked=await request('/rest/v1/rpc/'+(visible?'pom_player_active':'pom_profile_blocked'),auth.access_token,{},'POST',4500)
       .catch(()=>null);
     if(blocked===true){
       void resetBlocked();
       throw Error('Profile blocked');
     }
-    if(blocked===false){checkedAccount=auth.user_id;checkedAt=Date.now()}
+    if(visible && blocked===false){checkedAccount=auth.user_id;checkedAt=Date.now()}
   }
   let sessionQueue=Promise.resolve();
   async function session(rejectedToken) {
@@ -318,5 +319,5 @@ function bindLookPicker(root) {
   addEventListener('online',()=>schedule(0));
   addEventListener('pageshow',()=>schedule());
   document.addEventListener('visibilitychange',checkCurrentAccount);
-  setInterval(checkCurrentAccount,60000);
+  setInterval(checkCurrentAccount,40000);
 })();
