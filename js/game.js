@@ -92,7 +92,7 @@ function createGame(lobby,sound,onExit) {
       conclude(0);
     }
     networkStatus(!state.ready?'Подключаем соперника…':state.departed?'Соперник вышел':'');
-    if (state.ready) renderTurn();
+    if (state.ready && !ended) renderTurn();
     if (ended) {
       const text=network.online?'К режимам':state.departed?'Соперник вышел':state.again.includes(state.side)?'Ждём соперника…':
         state.again.length?'Принять реванш':'Реванш';
