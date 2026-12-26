@@ -148,16 +148,10 @@ function bindLookPicker(root) {
     sessionQueue=next.catch(()=>{});
     return next;
   }
-  let lastVisit=0;
   async function sync() {
     if (!navigator.onLine) throw Error('Offline');
     const auth=await getSession();
     await checkBlocked(auth);
-    if (Date.now()-lastVisit>60000) {
-      void request('/rest/v1/rpc/pom_profile_visit',auth.access_token,{},'POST',6000)
-        .then(()=>{lastVisit=Date.now()}).catch(()=>{});
-    }
-    void window.demoLog?.linkProfile(auth.user_id,auth.access_token);
     const table='/rest/v1/player_saves?user_id=eq.'+encodeURIComponent(auth.user_id);
     const rows=new Map();
     for (let offset=0;;offset+=100) {

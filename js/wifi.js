@@ -131,7 +131,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     const profile=window.playerProfile;
     auth??=await profile.accessToken();
     const send=credential=>fetch(endpoint+'/functions/v1/chess-room',{
-      method:'POST',signal:AbortSignal.timeout(timeout),keepalive:action==='leave'||action==='cancel',
+      method:'POST',signal:AbortSignal.timeout(timeout),keepalive:['leave','cancel','resign'].includes(action),
       headers:{apikey:key,Authorization:'Bearer '+credential,'Content-Type':'application/json'},
       body:JSON.stringify({...args,action,code,token})
     });
@@ -147,9 +147,12 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     if (!response.ok) throw Object.assign(Error(data.error || instruction),{status:response.status,code:data.code});
     return data;
   }
+  // A player who cannot restore the connection within a minute forfeits the game.
+  const RECONNECT_LIMIT=60000, RECONNECT_RETRY=1500;
   function attach(ticket,first) {
     let version=-1,started=false,readyFor,lease,fallback,watching=false,refreshAgain=false,lost=false,renewing=false;
-    const link={code:first.code,online:first.online,send,leave,cancel:cancelTicket,resume};
+    let lostAt=0,watchdog=0,reconnect=0,forfeited=false;
+    const link={code:first.code,online:first.online,send,sendMove,leave,cancel:cancelTicket,resume,offline:markLost};
     const token=first.seatTicket || ticket.slice(-32);
     let client,subscription;
     try {
@@ -168,6 +171,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       channel=null;
       remember(null);
       clearInterval(lease);
+      stopWatch();
       disableFallback();
       if (subscription) void client.removeChannel(subscription).catch(()=>{});
       return true;
@@ -201,8 +205,56 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       else if (link.online) error(message);
       else $('.room-ticket [role=status] span').textContent=message || 'Ждём друга…';
     }
+    function stopWatch() {
+      clearInterval(watchdog);watchdog=0;
+      clearInterval(reconnect);reconnect=0;
+    }
+    function recover() {
+      if (!lost && !lostAt) return;
+      lost=false;lostAt=0;
+      stopWatch();
+    }
+    function showRestoring() {
+      const left=Math.max(0,Math.ceil((RECONNECT_LIMIT-(Date.now()-lostAt))/1000));
+      status(started?'Восстанавливаем связь… '+left+' с':'Восстанавливаем связь…');
+    }
+    function markLost() {
+      if (channel!==link || forfeited || lost) return;
+      lost=true;
+      if (!lostAt) lostAt=Date.now();
+      if (!watchdog) watchdog=setInterval(tickLoss,500);
+      if (started && !reconnect) reconnect=setInterval(()=>{if (!watching && !fallback) void refresh()},RECONNECT_RETRY);
+      showRestoring();
+    }
+    function tickLoss() {
+      if (channel!==link) return;
+      if (!lost) {stopWatch();return}
+      if (Date.now()-lostAt<RECONNECT_LIMIT) {showRestoring();return}
+      void forfeit();
+    }
+    async function forfeit() {
+      if (forfeited) return;
+      forfeited=true;
+      lost=false;lostAt=0;
+      stopWatch();
+      clearInterval(lease);
+      disableFallback();
+      const code=link.code;
+      if (!started) {
+        const online=link.online;
+        detach();
+        if (online) {stopSearchClock();searchRetry.hidden=false}
+        status(online?'Не удалось восстановить связь. Попробуй ещё раз.':'Не удалось восстановить связь.');
+        return;
+      }
+      // Kick the player who could not reconnect and count the game as a loss.
+      const active=game.networkForfeit?.();
+      detach();
+      if (active) void request(code+token,'resign',{id:link.id},5000).catch(()=>{});
+    }
     function apply(state) {
       if (!state || link!==channel) return;
+      recover();
       if (state.code!==link.code) version=-1;
       if (state.version<version) return;
       const changed=version!==state.version;
@@ -239,7 +291,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         openGame(link.online);
       }
       game.syncRoom(link,state);
-      if (link.online && state.result) {clearInterval(lease);disableFallback()}
+      if (link.online && state.result) {clearInterval(lease);stopWatch();disableFallback()}
     }
     function networkError(e) {
       if (channel!==link) return;
@@ -254,8 +306,9 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         }
         return;
       }
-      lost=true;
-      status(e.status===422?e.message:'Восстанавливаем связь…');
+      // Rejected actions are not connection problems; keep the player in the room.
+      if (e.status>=400 && e.status<500) {status(e.message || '');return}
+      markLost();
     }
     async function send(action,args={}) {
       try {
@@ -263,14 +316,25 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         return true;
       } catch (e) {networkError(e);return false}
     }
+    async function sendMove(ply,uci) {
+      try {
+        apply(await request(link.code+token,'move',{id:link.id,ply,uci},10000));
+        return {ok:true};
+      } catch (e) {
+        networkError(e);
+        if (e.status>=400 && e.status<500) {
+          void refresh();
+          return {ok:false,rejected:true};
+        }
+        return {ok:false};
+      }
+    }
     async function refresh() {
       if (channel!==link) return;
       if (watching) {refreshAgain=true;return}
       watching=true;
       try {
-        const state=await request(link.code+token,'watch',{},8000);
-        lost=false;
-        apply(state);
+        apply(await request(link.code+token,'watch',{},8000));
       } catch (e) {networkError(e)}
       finally {
         watching=false;
@@ -286,6 +350,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         } else {
           const state=await request(link.code+token,'ping',{},8000);
           if (state?.id) apply(state);
+          else if (lost) {recover();status('');void refresh();return}
           if (lost || state.revision>version || (link.id && !link.ready && !readyFor)) void refresh();
         }
       } catch (e) {networkError(e)}
@@ -336,7 +401,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       try {state=await request(token,action,args)}
       catch (e) {
         const transient=!e.status || e.status>=500;
-        if (action!=='queue' || ticket!==attempt || !navigator.onLine || !transient) throw e;
+        if (ticket!==attempt || !navigator.onLine || !transient) throw e;
         error('Переподключаемся…');
         state=await request(token,action,args);
       }
@@ -404,6 +469,8 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     void enter('queue',null,lastArmy);
   };
   addEventListener('online',()=>channel?.resume());
+  addEventListener('offline',()=>channel?.offline?.());
+  addEventListener('pageshow',event=>{if (event.persisted) channel?.resume()});
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) channel?.resume()});
   function cancelSearch(token,auth) {
     const cancelled=attempt;

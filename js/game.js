@@ -56,27 +56,63 @@ function createGame(lobby,sound,onExit) {
     (motion.wide.matches ? sidebar.querySelector('.nav-stack') : room).append(tools);
   }
   motion.wide.addEventListener('change',()=>{if (match) placeTools()});
-  let network=null, sending=false;
+  // Online moves are shown immediately; the server confirms them in the background.
+  let network=null, pendingMove=null;
   const restart=tools.querySelector('.restart');
   const friendIcon=setup.querySelector('[data-mode=friend] svg').cloneNode(true);
   function networkStatus(message) {
     if (!network) return;
     $('.rival-level').textContent=message || (network.online?'Онлайн':'По сети · '+network.code);
   }
+  function dropPending() {
+    if (pendingMove?.timer) clearTimeout(pendingMove.timer);
+    pendingMove=null;
+  }
+  function sendPending() {
+    const pending=pendingMove;
+    if (!pending || !network?.sendMove) return;
+    clearTimeout(pending.timer); pending.timer=0;
+    network.sendMove(pending.ply,pending.uci).then(result=>{
+      if (pendingMove!==pending) return;
+      if (result.ok) {pendingMove=null;return}
+      if (result.rejected) {dropPending();return}
+      pending.timer=setTimeout(sendPending,1500);
+    }).catch(()=>{
+      if (pendingMove!==pending) return;
+      pending.timer=setTimeout(sendPending,1500);
+    });
+  }
+  function roomMatch(channel,state) {
+    const opts={variant:'wifi',online:state.online,local:false,side:state.side==='w'?'white':'black',
+      army:state.army,botArmy:state.opponent,acceptedLineups:true,network:channel,time:state.time,analysis:state.analysis};
+    const restored=createMatch(rules,opts,performance.now());
+    for (const code of state.moves) {
+      const move=restored.status.moves.find(m=>rules.moveToUci(m)===code);
+      restored.play(move,performance.now());
+    }
+    restored.syncClocks(state.clocks,performance.now());
+    return {opts,restored};
+  }
   function syncRoom(channel,state) {
-    const white=state.side==='w';
     channel.ready=state.ready;
-    if (!match || network?.id!==state.id) {
-      channel.id=state.id;
-      const opts={variant:'wifi',online:state.online,local:false,side:white?'white':'black',
-        army:state.army,botArmy:state.opponent,acceptedLineups:true,network:channel,time:state.time,analysis:state.analysis};
-      const restored=createMatch(rules,opts,performance.now());
-      for (const code of state.moves) {
-        const move=restored.status.moves.find(m=>rules.moveToUci(m)===code);
-        restored.play(move,performance.now());
+    let rebuild=!match || network?.id!==state.id;
+    if (!rebuild) {
+      // The first server state that contains our optimistic move confirms it.
+      if (pendingMove && state.moves.length>pendingMove.ply) {
+        if (state.moves[pendingMove.ply]===pendingMove.uci) dropPending();
+        else {dropPending();rebuild=true}
+      } else if (pendingMove && state.result) {dropPending();rebuild=true}
+      if (!rebuild && !pendingMove) {
+        if (match.log.length>state.moves.length) rebuild=true;
+        else for (let i=0;i<match.log.length;i++)
+          if (rules.moveToUci(match.log[i].move)!==state.moves[i]) {rebuild=true;break}
       }
-      restored.syncClocks(state.clocks,performance.now());
-      start(opts,restored,state.id+'-'+state.side);
+    }
+    if (rebuild) {
+      dropPending();
+      channel.id=state.id;
+      const {opts,restored}=roomMatch(channel,state);
+      start(opts,restored,state.id+'-'+state.side,true);
     }
     for (const code of state.moves.slice(match.log.length)) {
       const move=match.status.moves.find(m=>rules.moveToUci(m)===code);
@@ -106,10 +142,21 @@ function createGame(lobby,sound,onExit) {
   }
   function networkClosed() {
     if (!network) return;
+    dropPending();
     networkStatus('Комната закрыта');
     if (!ended) modal('error','Комната закрыта','Подключение потеряно.','В меню',leave,'Закрыть',leave);
     rematch.disabled=true;
     if (dialog.dataset.kind==='result') ok.disabled=true;
+  }
+  // The player could not restore the connection for a minute: kick and count a loss.
+  function networkForfeit() {
+    if (!network || !match || ended) return false;
+    dropPending();
+    networkStatus('Связь потеряна');
+    match.remoteEnd('disconnect',match.human==='w'?'0-1':'1-0',performance.now());
+    if (network.online) rematch.querySelector('span').textContent='К режимам';
+    conclude(0);
+    return true;
   }
   let match, settings, worker, ended, seats, reviewing, saveGame, armyReady=0;
   const timers=new Set();
@@ -203,6 +250,7 @@ function createGame(lobby,sound,onExit) {
     worker=null;
   }
   function reset(keepBar=false) {
+    dropPending();
     closePast();
     board.clearMate();
     if (keepBar) marks.clear();
@@ -237,7 +285,7 @@ function createGame(lobby,sound,onExit) {
     const t=performance.now();
     return ['w','b'].map(s=>Math.round(match.remaining(s,t)));
   }
-  function start(options,restored,id) {
+  function start(options,restored,id,silent=false) {
     if(match)window.demoLog?.emit('leave','restart');
     const entering=!match;
     const local=options.local ?? !!options.secondArmy;
@@ -246,7 +294,6 @@ function createGame(lobby,sound,onExit) {
     // The first game uses the preview. A rematch draws a fresh random army.
     settings=options.randomBotArmy ? {...options,botArmy:null} : options;
     network=options.network || null;
-    sending=false;
     arena.inert=false;
     lobby.classList.toggle('wifi-game',!!network);
     lobby.classList.toggle('no-analysis',!!network && !options.analysis);
@@ -304,7 +351,7 @@ function createGame(lobby,sound,onExit) {
     rebuildScores();
     board.focus();
     if(window.replayView){renderTurn();controls();return}
-    sound('start');
+    if (!silent) sound('start');
     showTurn();
     if (!ended) connect();
   }
@@ -515,24 +562,16 @@ function createGame(lobby,sound,onExit) {
   }
   function submit(move,dragged,confirmed=false) {
     if (ended) return;
-    if (network && !confirmed) {
-      if (!network.ready) return;
-      if (sending || match.pos.turn!==match.human) return;
-      sending=true;
-      arena.inert=true;
-      const current=match;
-      network.send('move',{ply:match.log.length,uci:rules.moveToUci(move)}).finally(()=>{
-        if (current!==match) return;
-        sending=false;
-        arena.inert=past!==null;
-        if (match.pos.turn===match.human && !ended) board.cancel();
-      });
-      return;
+    const optimistic=!!network && !confirmed;
+    if (optimistic) {
+      if (!network.ready || !network.sendMove || pendingMove || match.pos.turn!==match.human) return;
     }
     const before=match.pos;
     const decided=performance.now();
+    if (optimistic) pendingMove={ply:match.log.length,uci:rules.moveToUci(move),timer:0};
     const san=match.play(move,decided);
-    if (!san) {if (match.status.over) conclude(0);return}
+    if (!san) {dropPending();if (match.status.over) conclude(0);return}
+    if (optimistic) sendPending();
     clearHint();
     window.demoLog?.move(rules.moveToUci(move),san,before.turn,!match.local&&before.turn===match.bot,dragged,demoClocks(),decided);
     const impact=past===null?board.play(before,move,dragged):0;
@@ -764,7 +803,7 @@ function createGame(lobby,sound,onExit) {
       }
     }
   });
-  return {start,resume,syncRoom,networkStatus,networkClosed,
+  return {start,resume,syncRoom,networkStatus,networkClosed,networkForfeit,
     closeUnstartedRoom(channel){if (network===channel && !channel.ready) leave()},
     get active(){return !!match},escape(event){
     if (ability.matches(':popover-open')) return true;
