@@ -684,9 +684,17 @@ function createSetup(lobby, gameSound, navigation) {
   const done=root.querySelector('.army-done');
   const fillStatus=done.querySelector('.army-fill');
   function updateArmyStart() {
-    const filled=model.cells.filter(Boolean).length;
-    const pawns=model.cells.slice(0,8).filter(Boolean).length;
-    const over=armyCost(model.cells)>armyLimit;
+    const cells=model.cells;
+    const filled=cells.filter(Boolean).length;
+    const pawns=cells.slice(0,8).filter(Boolean).length;
+    for (let i=0;i<8;i++) {
+      const cell=army[i].cell;
+      const missing=!!preparation && !cells[i];
+      if (cell.classList.toggle('needs-pawn',missing)) {
+        cell.setAttribute('aria-description','Чтобы начать партию, поставь пешку на эту клетку');
+      } else cell.removeAttribute('aria-description');
+    }
+    const over=armyCost(cells)>armyLimit;
     const block=over?'budget':!readyArmy(model.cells)?'cells':'';
     if(preparation&&block&&!preparation.blocks.has(block)){
       preparation.blocks.add(block);
@@ -694,7 +702,7 @@ function createSetup(lobby, gameSound, navigation) {
     }
     done.disabled=!!preparation && !!block;
     fillStatus.hidden=!done.disabled && preparation?.side!=='b';
-    fillStatus.textContent=over?'Превышен бюджет':!readyArmy(model.cells)?'Заполни пешек · '+pawns+'/8':preparation?.side==='b'?'Чёрные · '+filled+'/16':'Состав готов';
+    fillStatus.textContent=over?'Превышен бюджет':!readyArmy(model.cells)?'Заполни клетки · '+pawns+'/8':preparation?.side==='b'?'Чёрные · '+filled+'/16':'Состав готов';
   }
   function prepareArmy(start,back=openMatch,side='w',white=null) {
     preparation={start,back,side,white,entered:window.demoLog?.activeMs,blocks:new Set(),committed:false};

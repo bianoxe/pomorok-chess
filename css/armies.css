@@ -269,6 +269,25 @@
 }
 .editing .vacant .slot-plus {width:53%;top:23.5%;right:23.5%;background:#21486c45}
 .editing .soldier[aria-pressed=true] .slot-plus {background:#14896e;opacity:1}
+.game-setup.editing.preparing .soldier.needs-pawn::after {
+  opacity:1;scale:1;background:#ffc4ca;
+  box-shadow:inset 0 0 0 clamp(2px,.27vw,4px) #c33149;
+}
+.game-setup.editing.preparing .soldier.needs-pawn[aria-pressed=true]::after {
+  background:#ffadb7;box-shadow:inset 0 0 0 3px #b51f39,inset 0 0 0 5px #fff0f1;
+}
+.lobby .game-setup.editing.preparing .soldier.needs-pawn .slot-plus {
+  background:#b92e47;stroke:#fff;opacity:1;
+}
+@keyframes missing-pawn-in {
+  from {opacity:.55;scale:.84}
+  to {opacity:1;scale:1}
+}
+@scope (:root[data-motion="full"]) {
+  .game-setup.editing.preparing .soldier.needs-pawn::after {
+    animation:missing-pawn-in .31s var(--ease);
+  }
+}
 .editing .soldier::before {transition:opacity .14s}
 .editing .soldier.vacant::before {opacity:0}
 .collection .slot-picker.shelf {
