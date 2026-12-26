@@ -40,7 +40,11 @@ const gameArchive=(()=>{
     if (clearing)return;
     if (!importing) {
       modified.set(id,record?.games.at ?? Date.now());
-      window.playerProfile?.game(id,!record);
+      // Live online moves are saved locally. Only the server archives
+      // completed rated games, so do not rescan the cloud archive per move.
+      if (!record?.games.online || record.games.result!=='*') {
+        window.playerProfile?.game(id,!record);
+      }
     }
     pending.set(id,record);
     try {

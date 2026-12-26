@@ -152,14 +152,14 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
   const RECONNECT_LIMIT=60000, RECONNECT_RETRY=3000;
   // Only the authenticated seat can read its board. The rules service
   // still handles expired clocks, disconnects, moves and results.
-  async function syncSeat(link,token,heartbeat,probe=false) {
+  async function syncSeat(link,token,heartbeat) {
     const action=heartbeat?'ping':'watch';
-    const fallback=()=>probe?null:request(link.code+token,action,{},8000);
+    const fallback=()=>request(link.code+token,action,{},8000);
     if (!link.id || !link.ready) return fallback();
     const {endpoint,key}=window.pomorokReplayConfig;
     const credential=await window.playerProfile.accessToken();
     const response=await fetch(endpoint+'/rest/v1/rpc/chess_sync_seat',{
-      method:'POST',signal:AbortSignal.timeout(probe?3000:6000),
+      method:'POST',signal:AbortSignal.timeout(6000),
       headers:{apikey:key,Authorization:'Bearer '+credential,'Content-Type':'application/json'},
       body:JSON.stringify({pin:link.code,ticket:token,match_id:link.id,heartbeat})
     }).catch(()=>null);
@@ -170,7 +170,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
   function attach(ticket,first) {
     let version=-1,started=false,readyFor,lease,fallback,watching=false,refreshAgain=false,lost=false,renewing=false;
     let lostAt=0,watchdog=0,reconnect=0;
-    let opponentCheck,probeDelay=2200,finished=false;
+    let finished=false;
     const link={code:first.code,online:first.online,send,sendMove,leave,cancel:cancelTicket,resume,offline:markLost};
     const token=first.seatTicket || ticket.slice(-32);
     let client,subscription;
@@ -190,7 +190,6 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       channel=null;
       remember(null);
       clearInterval(lease);
-      clearTimeout(opponentCheck);
       stopWatch();
       disableFallback();
       if (subscription) void client.removeChannel(subscription).catch(()=>{});
@@ -295,8 +294,6 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       }
       game.syncRoom(link,state);
       finished=!!state.result;
-      if (finished) clearTimeout(opponentCheck);
-      else opponentCheck??=setTimeout(checkOpponent,2200+Math.random()*400);
       if (link.online && finished) {clearInterval(lease);stopWatch();disableFallback()}
     }
     function networkError(e) {
@@ -349,18 +346,6 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         watching=false;
         if (refreshAgain) {refreshAgain=false;void refresh()}
       }
-    }
-    async function checkOpponent() {
-      opponentCheck=undefined;
-      if (channel!==link || finished) return;
-      if (!document.hidden && navigator.onLine && !watching && !renewing && !lost && game.awaitingOpponent()) {
-        // A silent Realtime subscription can miss a move while still connected.
-        // Probe the database only. A failed probe must not start a reconnect.
-        const state=await syncSeat(link,token,false,true).catch(()=>null);
-        probeDelay=state?2200:Math.min(8800,probeDelay*2);
-        if (state?.version>version) apply(state);
-      }
-      if (channel===link && !finished) opponentCheck??=setTimeout(checkOpponent,probeDelay+Math.random()*400);
     }
     async function heartbeat() {
       if (channel!==link || renewing) return;
