@@ -121,6 +121,7 @@ html.locked {overflow:hidden}
 }
 /* Draw attention to Training while the island map is not finished yet. */
 .lobby:has(.game-setup.islands-left) .sections button:is([data-section=learn],[data-section=progress]) {
+  box-shadow:0 0 0 2px #ffd95a,0 0 12px 2px #ffc233aa,inset 0 0 12px #ffe68066;
   animation:nav-glow 1.9s ease-in-out infinite;
 }
 @keyframes nav-glow {
