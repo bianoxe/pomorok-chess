@@ -207,6 +207,7 @@ function createMatch(rules, settings, start, initialPosition, saved) {
     get canRedo(){return future.length>0},
     get pos(){return pos},
     get status(){return status},
+    creditTime(color,ms) {balance[color]+=ms},
     syncClocks(clocks,now) {
       if (!settings.network || !clocks) return;
       Object.assign(balance,clocks);

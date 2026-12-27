@@ -29,7 +29,7 @@ function createPlayer(search) {
     return pool[Math.floor(random() ** (1.65 - chance) * pool.length)].move;
   }
 
-  function play({pos, history, level, remaining, hint = false}, random = Math.random) {
+  function play({pos, history, level, remaining, hint = false, fastHint = false}, random = Math.random) {
     if (!hint) {
       const move = engine.casualMove(pos, level, random);
       if (move) return {move, depth:0, nodes:0};
@@ -40,7 +40,7 @@ function createPlayer(search) {
     const roll = random();
     const candidates = roll < chance ? count : 1;
     // Reserve time for scheduling/communication and the rest of the game.
-    const movetime = Math.max(1, Math.min(budget, remaining * .045));
+    const movetime = Math.max(1, Math.min(fastHint && hint ? 650 : budget, remaining * .045));
     const result = engine.find(pos, {history, movetime, candidates, maxDepth, maxLoss,
       avoidRepeat: !hint && level >= 4});
     const move = candidates === 1 ? result.bestmove : choose(result.lines,level,random,roll);

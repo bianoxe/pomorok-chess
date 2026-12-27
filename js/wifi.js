@@ -352,8 +352,9 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     }
     async function send(action,args={}) {
       try {
-        apply(await request(link.code+token,action,{id:link.id,...args},8000));
-        return true;
+        const state=await request(link.code+token,action,{id:link.id,...args},8000);
+        apply(state);
+        return action!=='add_minute' || state.minuteGranted===true;
       } catch (e) {networkError(e);return false}
     }
     async function sendMove(ply,uci) {

@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="css/setup.css?v=27">
   <link rel="stylesheet" href="css/bot.css?v=14">
   <link rel="stylesheet" href="css/armies.css?v=41">
-  <link rel="stylesheet" href="css/game.css?v=44">
+  <link rel="stylesheet" href="css/game.css?v=45">
   <link rel="stylesheet" href="css/learn.css?v=28">
   <link rel="stylesheet" href="css/play.css?v=41">
   <link rel="stylesheet" href="css/history.css?v=16">
@@ -38,14 +38,14 @@
   <script defer src="js/meowing/openings.js?v=1"></script>
   <script defer src="js/meowing/review.js?v=3"></script>
   <script defer src="js/move-marks.js?v=66"></script>
-  <script defer src="js/meowing/player.js?v=6"></script>
-  <script defer src="js/match.js?v=28"></script>
+  <script defer src="js/meowing/player.js?v=7"></script>
+  <script defer src="js/match.js?v=29"></script>
   <link rel="stylesheet" href="css/mate.css?v=6">
   <script defer src="js/mate-guide.js?v=5"></script>
   <script defer src="js/board.js?v=157"></script>
   <script defer src="js/game-sound.js?v=63"></script>
   <script defer src="js/history.js?v=20261227-rapid1"></script>
-  <script defer src="js/game.js?v=20261226-10"></script>
+  <script defer src="js/game.js?v=20261227-tools1"></script>
   <script defer src="js/lessons.js?v=18"></script>
   <script defer src="js/pass-script.js?v=37"></script>
   <script defer src="js/pass-stage.js?v=95"></script>
@@ -54,7 +54,7 @@
   <script defer src="js/learn.js?v=152"></script>
   <script defer src="js/progression.js?v=50"></script>
   <script defer src="js/vendor/supabase.js?v=2.97.0"></script>
-  <script defer src="js/wifi.js?v=20261227-rapid2"></script>
+  <script defer src="js/wifi.js?v=20261227-tools1"></script>
   <script defer src="js/setup.js?v=189"></script>
   <script defer src="js/scroll.js?v=1"></script>
   <script defer src="js/menu.js?v=145"></script>
@@ -1238,6 +1238,12 @@
               </g>
               <path class="rays" stroke="#ffda62" d="M2 6l2 1m24 0 2-1M1 14h2m26 0h2M3 22l2-1m22 0 2 1"/>
             </svg><span>Лучший ход</span>
+          </button>
+          <button class="extra-time" type="button" aria-label="Добавить минуту" hidden>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="14" cy="17" r="10" fill="#dceeff"/>
+              <path d="M14 11v6l4 2m4-12h8m-4-4v8"/>
+            </svg><span>+1 мин</span>
           </button>
           <button class="undo">
             <svg viewBox="0 0 32 32" aria-hidden="true"><g>

@@ -58,6 +58,8 @@
   background:linear-gradient(115deg,transparent 36%,#c3efff24 46%,transparent 46% 49%,#fff3 49%,transparent 62%);
 }
 .duel-tools .best[aria-pressed=true] {background:#1858a8;box-shadow:0 3px 0 #13386b}
+.duel-tools .extra-time[hidden] {display:none}
+.duel-tools .extra-time {grid-column:1/-1;height:3.12em;flex-direction:row}
 .duel-tools button:disabled {background-color:#e1eefb;color:#516c8c;box-shadow:0 2px 0 #ccdef2;cursor:default}
 .duel-tools .best:disabled {background:#dcebf9}
 .duel-tools :disabled svg {filter:grayscale(.78);opacity:.62}

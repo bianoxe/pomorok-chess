@@ -50,6 +50,7 @@ function createGame(lobby,sound,onExit) {
   }
   const rules=createRules(), board=createBoard(arena,rules,submit,promote,chooseAction,showPiece);
   const tools=$('.duel-tools'), best=$('.best'), undo=$('.undo'), redo=$('.redo');
+  const extraTime=$('.extra-time');
   const advice=$('.advice'), preview=setup.querySelector('.army-preview');
   const menu=[...lobby.querySelectorAll('.sections,.brand,.idea,.match,.open-nav')];
   const avatar=setup.querySelector('[data-mode=bot] svg').cloneNode(true);
@@ -159,6 +160,9 @@ function createGame(lobby,sound,onExit) {
     const nickname=state.nickname || window.playerProfile?.nickname || window.demoLog?.nick || 'Вы';
     channel.myVerifiedCat=state.myVerifiedCat ?? channel.myVerifiedCat ?? false;
     channel.rivalVerifiedCat=state.rival?.verified_cat ?? channel.rivalVerifiedCat ?? false;
+    best.hidden=!hasOnlineTools();
+    extraTime.hidden=!hasOnlineTools() || state.time==null;
+    controls();
     seatName($('.player strong'),nickname,channel.myVerifiedCat);
     seatName($('.opponent strong'),state.rival?.nickname || 'Соперник',channel.rivalVerifiedCat);
     network.rivalRating=state.rival?.rating;
@@ -362,6 +366,8 @@ function createGame(lobby,sound,onExit) {
       if ((local || network) && options.time!=null) identity.prepend(document.createElement('time'));
     }
     best.hidden=local || !!network;
+    extraTime.hidden=true;
+    extraTime.removeAttribute('aria-busy');
     undo.hidden=redo.hidden=restart.hidden=!!network;
     room.style.setProperty('--rival',theme?.ink ?? '#183753');
     sheet.scrollTop=0;
@@ -415,12 +421,17 @@ function createGame(lobby,sound,onExit) {
     advice.textContent='';
     board.suggest(null);
   }
+  function hasOnlineTools() {
+    return !!(network?.online && network.ready && network.myVerifiedCat);
+  }
   function controls() {
-    best.disabled=!!network || past!==null || ended || match.pos.turn!==match.human;
+    best.disabled=(!!network && !hasOnlineTools()) || past!==null || ended || match.pos.turn!==match.human;
+    extraTime.disabled=extraTime.hidden || ended || extraTime.hasAttribute('aria-busy');
     undo.disabled=!!network || past!==null || !match.canUndo;
     redo.disabled=!!network || past!==null || !match.canRedo;
   }
   best.onclick=()=>{
+    if (best.disabled || best.hidden) return;
     if (best.getAttribute('aria-pressed')==='true') return clearHint();
     board.cancel();
     window.demoLog?.emit('hint');
@@ -456,8 +467,24 @@ function createGame(lobby,sound,onExit) {
         board.suggest(move);
       };
       engine.postMessage({pos:match.pos,history:match.history,hint:true,
+        fastHint:hasOnlineTools(),
         remaining:match.remaining(match.human,performance.now())});
     } catch { unavailable(); }
+  };
+  extraTime.onclick=async()=>{
+    if (!hasOnlineTools() || extraTime.disabled || extraTime.hidden) return;
+    const playerMatch=match;
+    extraTime.setAttribute('aria-busy','true');
+    controls();
+    try {
+      const granted=await network.send('add_minute');
+      if (!granted && match===playerMatch && !ended) networkStatus('Не удалось подтвердить +1 мин.');
+    } finally {
+      if (match===playerMatch) {
+        extraTime.removeAttribute('aria-busy');
+        controls();
+      }
+    }
   };
   function travel(reverse) {
     if (network) return;
