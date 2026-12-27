@@ -43,7 +43,7 @@ const gameArchive=(()=>{
       // Live online moves are saved locally. Only the server archives
       // completed rated games, so do not rescan the cloud archive per move.
       if (!record?.games.online || record.games.result!=='*') {
-        window.playerProfile?.game(id,!record);
+        window.playerProfile?.game(id,!record,record?.games.result==='*');
       }
     }
     pending.set(id,record);

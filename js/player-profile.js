@@ -80,8 +80,11 @@ function bindLookPicker(root) {
     status=message;
     dispatchEvent(new Event('profile-status'));
   }
+  let checkpointTimer;
   function schedule(delay=900) {
     if (!started || !base) return;
+    clearTimeout(checkpointTimer);
+    checkpointTimer=undefined;
     clearTimeout(timer);
     timer=setTimeout(run,delay);
   }
@@ -307,9 +310,13 @@ function bindLookPicker(root) {
       } catch {report('Хранилище браузера недоступно')}
     },
     change,
-    game(id,deleted) {
+    game(id,deleted,inProgress=false) {
       try {if (deleted) put('deleted:'+id,Date.now());else localStorage.removeItem(prefix+'deleted:'+id)} catch {}
-      schedule();
+      // Local history is durable after each ply. Batch unfinished positions,
+      // without postponing a pending profile change or a completed result.
+      if (inProgress && started && base) {
+        checkpointTimer??=setTimeout(()=>{checkpointTimer=undefined;void run()},20000);
+      } else schedule();
     }
   };
   function checkCurrentAccount(){

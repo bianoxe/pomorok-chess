@@ -163,14 +163,19 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       headers:{apikey:key,Authorization:'Bearer '+credential,'Content-Type':'application/json'},
       body:JSON.stringify({pin:link.code,ticket:token,match_id:link.id,heartbeat})
     }).catch(()=>null);
-    if (!response?.ok) return fallback();
+    // A slow database must not turn every read into a second rules request.
+    // Only a successful null response or an unavailable RPC needs the legacy path.
+    if (!response) throw Error('Seat sync timed out');
+    if (!response.ok && (response.status>=500 || [408,429].includes(response.status)))
+      throw Object.assign(Error('Seat sync unavailable'),{status:response.status});
+    if (!response.ok) return fallback();
     const state=await response.json();
     return state ?? fallback();
   }
   function attach(ticket,first) {
     let version=-1,started=false,readyFor,lease,fallback,watching=false,refreshAgain=false,lost=false,renewing=false;
     let lostAt=0,watchdog=0,reconnect=0;
-    let finished=false;
+    let finished=false, snapshot=null;
     const link={code:first.code,online:first.online,send,sendMove,leave,cancel:cancelTicket,resume,offline:markLost};
     const token=first.seatTicket || ticket.slice(-32);
     let client,subscription;
@@ -254,13 +259,33 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       if (online) {stopSearchClock();searchRetry.hidden=false}
       status(online?'Не удалось восстановить связь. Попробуй ещё раз.':'Не удалось восстановить связь.');
     }
-    function apply(state) {
+    // Only consume a committed move from the server's seat-specific feed.
+    // Pairing, results, rematches and gaps still require the full server state.
+    function onUpdate(event) {
+      if (channel!==link || (finished && link.online)) return;
+      const delta=event.new?.move_delta;
+      if (!delta || !snapshot?.ready || snapshot.result || delta.id!==snapshot.id ||
+          !Number.isInteger(delta.version) || !Number.isInteger(delta.ply) ||
+          typeof delta.uci!=='string') return refresh();
+      if (delta.version<=version) return;
+      if (delta.version!==version+1 || delta.ply!==snapshot.moves.length ||
+          (snapshot.time!=null && (!Number.isFinite(delta.clocks?.w) || !Number.isFinite(delta.clocks?.b))))
+        return refresh();
+      const state={...snapshot,version:delta.version,moves:[...snapshot.moves,delta.uci],clocks:delta.clocks};
+      apply(state);
+    }
+    function apply(state,forceSync=false) {
       if (!state || link!==channel) return;
-      recover();
+      const wasLost=lost;
       if (state.code!==link.code) version=-1;
       if (state.version<version) return;
+      recover();
       const changed=version!==state.version;
+      // A late HTTP response must not rewind clocks after the same move
+      // arrived on Realtime. Still allow an explicit reload after rejection.
+      if (!changed && started && !wasLost && !state.result && !forceSync) return;
       version=state.version;
+      snapshot=state;
       link.code=state.code;
       remember(state.code+token,link.online && state.ready);
       if (!state.id) {
@@ -320,13 +345,16 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       } catch (e) {networkError(e);return false}
     }
     async function sendMove(ply,uci) {
+      const matchId=link.id;
       try {
-        const id=link.id;
-        const state=await request(link.code+token,'move',{id,ply,uci},10000);
+        const state=await request(link.code+token,'move',{id:matchId,ply,uci},10000);
+        if (channel!==link || link.id!==matchId || finished) return {ok:false,rejected:true};
         apply(state);
-        return {ok:state.id===id && state.moves?.[ply]===uci,
-          rejected:state.id!==id || !!state.result || (state.moves?.length ?? 0)>ply};
+        return {ok:state.id===matchId && state.moves?.[ply]===uci,
+          rejected:state.id!==matchId || !!state.result || (state.moves?.length ?? 0)>ply};
       } catch (e) {
+        if (channel!==link || finished || link.id!==matchId) return {ok:false,rejected:true};
+        if (snapshot?.moves?.length>ply) return {ok:snapshot.moves[ply]===uci,rejected:true};
         networkError(e);
         if (e.status>=400 && e.status<500 && ![408,429].includes(e.status)) {
           void refresh();
@@ -336,11 +364,11 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       }
     }
     async function refresh() {
-      if (channel!==link) return;
+      if (channel!==link || (finished && link.online)) return;
       if (watching) {refreshAgain=true;return}
       watching=true;
       try {
-        apply(await syncSeat(link,token,false));
+        apply(await syncSeat(link,token,false),true);
       } catch (e) {networkError(e)}
       finally {
         watching=false;
@@ -348,7 +376,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       }
     }
     async function heartbeat() {
-      if (channel!==link || renewing) return;
+      if (channel!==link || renewing || (finished && link.online)) return;
       renewing=true;
       try {
         if (link.online && !started) {
@@ -367,11 +395,16 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       fallback=undefined;
     }
     function enableFallback() {
-      fallback??=setInterval(()=>{if (!watching && !renewing) void refresh()},4000);
+      fallback??=setInterval(()=>{
+        if (!watching && !renewing && navigator.onLine && !finished) void refresh();
+      },2500);
     }
+    // A stalled auth handshake can leave the feed silent without CHANNEL_ERROR.
+    // Keep polling until the first confirmed subscription.
+    enableFallback();
     if (subscription) void client.realtime.setAuth(latestAuth).then(()=>{
       if (channel!==link) return;
-      subscription.on('postgres_changes',{event:'*',schema:'public',table:'chess_updates',filter:'ticket=eq.'+token},refresh)
+      subscription.on('postgres_changes',{event:'*',schema:'public',table:'chess_updates',filter:'ticket=eq.'+token},onUpdate)
         .subscribe(status=>{
           if (channel!==link) return;
           if (status==='SUBSCRIBED') {
