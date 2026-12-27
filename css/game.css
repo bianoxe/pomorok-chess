@@ -757,6 +757,13 @@
 .local-game .seat strong {order:-1}
 :is(.local-game,.wifi-game) .seat.on-move time {background:#183658;color:#fff;animation:tick-in .32s var(--pop)}
 :is(.local-game,.wifi-game) .seat time.low {background:#c24139;color:#fff}
+.wifi-game .seat .identity time[data-opening] {
+  display:inline-grid;gap:.12em;text-align:center;line-height:1.05;min-width:4.6em;
+}
+.wifi-game .seat .identity time[data-opening]::before {
+  content:'Первый ход';font-size:.57em;font-weight:650;opacity:.86;
+}
+.wifi-game .seat .identity time[data-opening].opening-low {background:#ffebe9;color:#a61a29}
 @keyframes tick-in {from {scale:.88}}
 @media(width < 941px) {
   .local-game .duel-tools {grid-template-columns:repeat(4,1fr)}

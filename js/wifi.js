@@ -283,7 +283,8 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
       if (delta.version!==version+1 || delta.ply!==snapshot.moves.length ||
           (snapshot.time!=null && (!Number.isFinite(delta.clocks?.w) || !Number.isFinite(delta.clocks?.b))))
         return refresh();
-      const state={...snapshot,version:delta.version,moves:[...snapshot.moves,delta.uci],clocks:delta.clocks};
+      const state={...snapshot,version:delta.version,moves:[...snapshot.moves,delta.uci],
+        clocks:delta.clocks,openingMs:delta.openingMs ?? null};
       apply(state);
     }
     function apply(state,forceSync=false) {

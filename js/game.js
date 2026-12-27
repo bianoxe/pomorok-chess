@@ -144,6 +144,11 @@ function createGame(lobby,sound,onExit) {
       const {opts,restored}=roomMatch(channel,state);
       start(opts,restored,state.id+'-'+state.side,true);
     }
+    if (state.ready && !state.result && Number.isFinite(state.openingMs) && state.moves.length<2) {
+      const ply=state.moves.length;
+      const until=performance.now()+state.openingMs;
+      openingClock={ply,until:openingClock?.ply===ply?Math.min(openingClock.until,until):until};
+    } else openingClock=null;
     for (const code of state.moves.slice(match.log.length)) {
       const move=match.status.moves.find(m=>rules.moveToUci(m)===code);
       submit(move,false,true);
@@ -192,7 +197,7 @@ function createGame(lobby,sound,onExit) {
   }
   let match, settings, worker, ended, seats, reviewing, saveGame, armyReady=0;
   const timers=new Set();
-  let ticker, past=null;
+  let ticker, openingClock=null, past=null;
   const historyBar=$('.past-position');
   // The match, clocks and bot stay live. Only the board sees a read-only snapshot.
   const cells=[];
@@ -252,6 +257,20 @@ function createGame(lobby,sound,onExit) {
       const seat=seats[side], clock=seat.querySelector('time');
       seat.classList.toggle('on-move',!match.status.over && side===match.pos.turn);
       if (!clock) continue;
+      if (openingClock && !ended && (openingClock.ply===0 || side==='b')) {
+        const running=side===(openingClock.ply===0?'w':'b');
+        const seconds=running?Math.max(0,Math.ceil((openingClock.until-now)/1000)):60;
+        const label=seconds+' с';
+        if (clock.textContent!==label) clock.textContent=label;
+        clock.setAttribute('data-opening','');
+        clock.setAttribute('aria-label','Первый ход: '+label);
+        clock.classList.remove('low');
+        clock.classList.toggle('opening-low',seconds<10);
+        continue;
+      }
+      clock.removeAttribute('data-opening');
+      clock.removeAttribute('aria-label');
+      clock.classList.remove('opening-low');
       const left=Math.ceil(match.remaining(side,now)/1000);
       const label=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
       if (clock.textContent!==label) clock.textContent=label;
@@ -268,9 +287,13 @@ function createGame(lobby,sound,onExit) {
   function scheduleClock() {
     clearTimeout(ticker);
     if (settings.time==null || ended || network && !network.ready) return;
-    const left=match.remaining(match.pos.turn,performance.now());
+    const now=performance.now();
+    const left=match.remaining(match.pos.turn,now);
+    const openingLeft=openingClock?openingClock.until-now:0;
     // Re-arm on a turn change and at the next displayed second.
-    if (left || !network) ticker=setTimeout(pollClocks,left===0 ? 0 : (left%1000 || 1000)+1);
+    const delays=[left>0?(left%1000 || 1000)+1:Infinity,openingLeft>0?(openingLeft%1000 || 1000)+1:Infinity];
+    const delay=left===0 && !network?0:Math.min(...delays);
+    if (Number.isFinite(delay)) ticker=setTimeout(pollClocks,delay);
   }
   function later(fn,delay) {
     const id=setTimeout(()=>{timers.delete(id);fn()},delay);
@@ -283,6 +306,7 @@ function createGame(lobby,sound,onExit) {
   }
   function reset(keepBar=false) {
     dropPending();
+    openingClock=null;
     closePast();
     board.clearMate();
     if (keepBar) marks.clear();
