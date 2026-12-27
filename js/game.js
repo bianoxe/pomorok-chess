@@ -154,6 +154,7 @@ function createGame(lobby,sound,onExit) {
       scheduleClock();
     }
     if (state.result && !ended) {
+      channel.firstMoveTimeout=!!state.result.firstMove;
       match.remoteEnd(state.result.reason,state.result.result,performance.now());
       conclude(0);
     }
@@ -629,6 +630,8 @@ function createGame(lobby,sound,onExit) {
     const san=match.play(move,decided);
     if (!san) {dropPending();if (match.status.over) conclude(0);return}
     if (optimistic) sendPending();
+    if (network && confirmed && before.turn!==match.human && document.hidden)
+      sound('online-move',before.turn);
     clearHint();
     window.demoLog?.move(rules.moveToUci(move),san,before.turn,!match.local&&before.turn===match.bot,dragged,demoClocks(),decided);
     const impact=past===null?board.play(before,move,dragged):0;
@@ -790,7 +793,9 @@ function createGame(lobby,sound,onExit) {
       return;
     }
     const {reason}=match.status;
-    const description=network && reason==='resign'?(outcome()[0]==='win'?(network.online?'Соперник сдался':'Друг сдался'):'Вы сдались'):gameReason(reason,match.local,match.pos.turn);
+    const description=network?.firstMoveTimeout
+      ? (outcome()[0]==='win'?'Соперник не сделал первый ход за минуту.':'Ты не сделал первый ход за минуту.')
+      : network && reason==='resign'?(outcome()[0]==='win'?(network.online?'Соперник сдался':'Друг сдался'):'Вы сдались'):gameReason(reason,match.local,match.pos.turn);
     modal('result',[outcome()[1],ratingDelta].filter(Boolean).join(' · '),description,rematch.querySelector('span').textContent,again,'В меню',leave);
     ok.disabled=rematch.disabled;
     positionMateTip();
@@ -872,6 +877,7 @@ function createGame(lobby,sound,onExit) {
     }
   });
   return {start,resume,syncRoom,networkStatus,networkClosed,
+    matchFound(){sound('match-found')},
     closeUnstartedRoom(channel){if (network===channel && !channel.ready) leave()},
     get active(){return !!match},escape(event){
     if (ability.matches(':popover-open')) return true;

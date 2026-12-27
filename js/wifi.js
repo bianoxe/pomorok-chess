@@ -184,10 +184,10 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     const state=await response.json();
     return state ?? fallback();
   }
-  function attach(ticket,first) {
+  function attach(ticket,first,fromSearch) {
     let version=-1,started=false,readyFor,lease,fallback,watching=false,refreshAgain=false,lost=false,renewing=false;
     let lostAt=0,watchdog=0,reconnect=0;
-    let finished=false, snapshot=null;
+    let finished=false, snapshot=null, announcedMatch=null;
     const link={code:first.code,online:first.online,send,sendMove,leave,cancel:cancelTicket,resume,offline:markLost};
     const token=first.seatTicket || ticket.slice(-32);
     let client,subscription;
@@ -311,6 +311,10 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         if (changed && !link.online) drawWaiting(state);
         status('');
         return;
+      }
+      if (fromSearch && link.online && !started && !state.result && announcedMatch!==state.id) {
+        announcedMatch=state.id;
+        game.matchFound();
       }
       if (link.online && !state.ready && !started) {
         link.id=state.id;
@@ -469,7 +473,7 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
         }
         return;
       }
-      attach(token,state);
+      attach(token,state,action==='queue' || (action==='watch' && !state.ready));
     } catch (e) {
       if (ticket!==attempt) return;
       if (previous && e.status===410) remember(null);

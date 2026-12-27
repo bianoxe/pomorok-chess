@@ -18,8 +18,8 @@ const gameAudio=(()=>{
     }
     return players.get(role);
   }
-  function restore() {
-    if (!document.hidden && context && context.state!=='running') context.resume().catch(()=>{});
+  function restore(allowHidden=false) {
+    if ((allowHidden===true || !document.hidden) && context && context.state!=='running') context.resume().catch(()=>{});
   }
   function unlock(event) {
     if (!event.isTrusted || document.hidden || window.replayView) return;
@@ -80,9 +80,10 @@ function createGameSound() {
       return;
     }
     const {context:audio,output}=gameAudio;
-    if (!audio || document.hidden) return;
-    gameAudio.restore();
-    if (!prepared) {
+    const onlineAlert=kind==='match-found' || kind==='online-move';
+    if (!audio || (document.hidden && !onlineAlert)) return;
+    gameAudio.restore(onlineAlert);
+    if (!prepared && !onlineAlert) {
       prepared=true;
       // A delayed HTMLMediaElement.play can lose the original tap's permission.
       if (location.protocol!=='file:') {
@@ -127,6 +128,15 @@ function createGameSound() {
       note(hz*1.59,gain*.52,.094,at,.92);
       note(hz*3.82,gain*.29,.039,at,1.16);
       note(hz*7.34,gain*.095,.019,at);
+    }
+    if (kind==='match-found') {
+      note(494,.1,.26);
+      note(659,.084,.32,.1);
+      return;
+    }
+    if (kind==='online-move') {
+      tap(side==='w'?352:277,.14);
+      return;
     }
     function rustle(from,to,duration,volume) {
       if (!noise) {
