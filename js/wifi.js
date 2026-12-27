@@ -123,6 +123,10 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     show('wait');
   }
   const instruction='Не удалось подключиться к Supabase. Проверь интернет.';
+  // Keep the rules worker near Postgres for its multiple reads and commit.
+  // After a gateway failure route subsequent requests automatically. Never
+  // duplicate an outstanding move or room creation on a second edge worker.
+  let autoRegionUntil=0;
   async function request(ticket,action,args={},timeout=8000,auth) {
     const {endpoint,key}=window.pomorokReplayConfig;
     if (!endpoint || !key) throw Error(instruction);
@@ -130,12 +134,20 @@ function createWifi(picker,model,game,showFriends,openLocal,openGame,prepareArmy
     const code=ticket.length>32?ticket.slice(0,-32):args.code;
     const profile=window.playerProfile;
     auth??=await profile.accessToken();
-    const send=credential=>fetch(endpoint+'/functions/v1/chess-room',{
+    const region=Date.now()<autoRegionUntil?'':'?forceFunctionRegion=eu-west-1';
+    const send=credential=>fetch(endpoint+'/functions/v1/chess-room'+region,{
       method:'POST',signal:AbortSignal.timeout(timeout),keepalive:['leave','cancel','resign'].includes(action),
       headers:{apikey:key,Authorization:'Bearer '+credential,'Content-Type':'application/json'},
       body:JSON.stringify({...args,action,code,token})
     });
-    let response=await send(auth);
+    let response;
+    try {
+      response=await send(auth);
+    } catch(error) {
+      if (region) autoRegionUntil=Date.now()+60000;
+      throw error;
+    }
+    if (response.status>=500 && region) autoRegionUntil=Date.now()+60000;
     if (response.status===401) {
       auth=await profile.accessToken(auth);
       response=await send(auth);

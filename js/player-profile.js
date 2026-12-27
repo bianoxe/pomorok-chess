@@ -80,13 +80,17 @@ function bindLookPicker(root) {
     status=message;
     dispatchEvent(new Event('profile-status'));
   }
-  let checkpointTimer;
+  let checkpointTimer, nextAttempt=0;
+  function flushCheckpoint() {
+    if (checkpointTimer!==undefined) schedule(0);
+  }
   function schedule(delay=900) {
     if (!started || !base) return;
     clearTimeout(checkpointTimer);
     checkpointTimer=undefined;
     clearTimeout(timer);
-    timer=setTimeout(run,delay);
+    // Profile edits during an outage must not bypass the existing backoff.
+    timer=setTimeout(run,Math.max(delay,nextAttempt-Date.now()));
   }
   function change(key) {
     try {put('version:'+key,Date.now())} catch {}
@@ -104,6 +108,9 @@ function bindLookPicker(root) {
   function resetBlocked() {
     if(resetting)return resetting;
     started=false;
+    nextAttempt=0;
+    clearTimeout(checkpointTimer);
+    checkpointTimer=undefined;
     clearTimeout(timer);
     resetting=Promise.resolve().then(async()=>{
       dispatchEvent(new Event('profile-resetting'));
@@ -226,10 +233,12 @@ function bindLookPicker(root) {
     try {
       if (navigator.locks) await navigator.locks.request(prefix+'sync',sync);
       else await sync();
+      nextAttempt=0;
       retry=5000;
       report('Сохранено в облаке');
     } catch {
       report('На устройстве · облако недоступно');
+      nextAttempt=Date.now()+retry+Math.random()*2000;
       schedule(retry);
       retry=Math.min(300000,retry*2);
     } finally {
@@ -315,7 +324,7 @@ function bindLookPicker(root) {
       // Local history is durable after each ply. Batch unfinished positions,
       // without postponing a pending profile change or a completed result.
       if (inProgress && started && base) {
-        checkpointTimer??=setTimeout(()=>{checkpointTimer=undefined;void run()},20000);
+        checkpointTimer??=setTimeout(flushCheckpoint,90000);
       } else schedule();
     }
   };
@@ -323,7 +332,8 @@ function bindLookPicker(root) {
     if(!started||document.hidden||resetting||!navigator.onLine||!read('auth'))return;
     void getSession().then(checkBlocked).catch(()=>{});
   }
-  addEventListener('online',()=>schedule(0));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) flushCheckpoint()});
+  addEventListener('online',()=>{nextAttempt=0;schedule(250+Math.random()*1500)});
   addEventListener('pageshow',()=>schedule());
   document.addEventListener('visibilitychange',checkCurrentAccount);
   setInterval(checkCurrentAccount,40000);
