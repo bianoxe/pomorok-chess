@@ -463,9 +463,9 @@ function createGame(lobby,sound,onExit) {
     best.setAttribute('aria-pressed','true');
     best.setAttribute('aria-busy','true');
     advice.textContent='Meowing Balls ищет ход…';
-    const unavailable=()=>{
+    const unavailable=(message='Расчёт прерван. Попробуйте ещё раз')=>{
       clearHint();
-      advice.textContent='Расчёт прерван. Попробуйте ещё раз';
+      advice.textContent=message;
     };
     try {
       const engine=analyst=startMeowing();
@@ -474,6 +474,7 @@ function createGame(lobby,sound,onExit) {
         if (analyst!==engine) return;
         engine.terminate();
         analyst=null;
+        if (!data.move) return unavailable('Не хватило времени проверить ход');
         const move=match.status.moves.find(m=>rules.moveToUci(m)===data.move);
         if (!move) return unavailable();
         best.removeAttribute('aria-busy');

@@ -16,8 +16,7 @@ function createPlayer(search) {
     [1350, 6,  2, .10,  12],
     [2400,32,  1,   0,   0]
   ];
-  // Hints keep the full single-line search, independent of opponent strength.
-  const analysis = [2400, 32, 1];
+  const hintBudget = 2400;
   const engine = new search.LocalSearch();
 
   function choose(lines, level, random = Math.random, roll = random()) {
@@ -30,19 +29,22 @@ function createPlayer(search) {
   }
 
   function play({pos, history, level, remaining, hint = false, fastHint = false}, random = Math.random) {
-    if (!hint) {
-      const move = engine.casualMove(pos, level, random);
-      if (move) return {move, depth:0, nodes:0};
+    if (hint) {
+      const result = engine.find(pos, {history, movetime:hintBudget,
+        softTime:fastHint ? 850 : hintBudget, verifyHint:true});
+      return {move:result.bestmove, depth:result.depth, nodes:result.nodes};
     }
-    const [budget, maxDepth, count, chance = 0, maxLoss] = hint ? analysis : levels[level-1];
+    const quick = engine.casualMove(pos, level, random);
+    if (quick) return {move:quick, depth:0, nodes:0};
+    const [budget, maxDepth, count, chance = 0, maxLoss] = levels[level-1];
     // Decide once, before searching. On best-move turns spend the full
     // budget on the main line instead of scoring unused alternatives.
     const roll = random();
     const candidates = roll < chance ? count : 1;
     // Reserve time for scheduling/communication and the rest of the game.
-    const movetime = Math.max(1, Math.min(fastHint && hint ? 650 : budget, remaining * .045));
+    const movetime = Math.max(1, Math.min(budget, remaining * .045));
     const result = engine.find(pos, {history, movetime, candidates, maxDepth, maxLoss,
-      avoidRepeat: !hint && level >= 4});
+      avoidRepeat: level >= 4});
     const move = candidates === 1 ? result.bestmove : choose(result.lines,level,random,roll);
     return {move, depth:result.depth, nodes:result.nodes};
   }

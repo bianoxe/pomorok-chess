@@ -192,9 +192,10 @@ function createSearch(rules, evaluation) {
       return best;
     }
 
-    find(pos, { movetime, candidates = 1, maxLoss = Infinity, avoidRepeat = false,
+    find(pos, { movetime, softTime = movetime, verifyHint = false, candidates = 1, maxLoss = Infinity, avoidRepeat = false,
       history = [], onUpdate, maxDepth = 32, searchMove, includeMove }) {
-      this.deadline = performance.now() + movetime;
+      const started = performance.now();
+      this.deadline = started + movetime;
       this.nodes = 0;
       this.repeats = new Map();
       for (const key of history) this.repeats.set(key, (this.repeats.get(key) ?? 0) + 1);
@@ -218,6 +219,14 @@ function createSearch(rules, evaluation) {
           ? { mate: Math.sign(score) * Math.ceil((MATE - Math.abs(score)) / 2) }
           : { cp: score },
       });
+      if (verifyHint) {
+        // Check every legal move for immediate mate before spending time on
+        // positional evaluation. A forced move also needs no comparison.
+        for (const item of roots) {
+          if (inCheck(item.next) && !hasLegalMove(item.next)) return pack([line(item, MATE - 1)], 1);
+        }
+        if (roots.length === 1) return pack([line(roots[0], 0)], 0);
+      }
       const fallback = [];
       for (const item of roots) {
         const { next } = item;
@@ -225,7 +234,7 @@ function createSearch(rules, evaluation) {
         // A small preference for new positions in live games only. A
         // third occurrence is a real draw and keeps its exact score.
         item.repeat = avoidRepeat && visits === 1;
-        const score = inCheck(next) && !hasLegalMove(next) ? MATE - 1
+        const score = !verifyHint && inCheck(next) && !hasLegalMove(next) ? MATE - 1
           : insufficientMaterial(next) || next.halfmove >= 100 || visits >= 2 ? 0
             : -this.evaluate(next, maxDepth >= 2);
         fallback.push(line(item, score));
@@ -233,7 +242,7 @@ function createSearch(rules, evaluation) {
       }
       fallback.sort((a, b) => b.value - a.value);
       let best = pack(fallback.slice(0, candidates), 0, includeMove && fallback.find(l=>l.move===includeMove));
-      onUpdate?.(best);
+      if (!verifyHint) onUpdate?.(best);
       if (best.lines[0].value === MATE - 1 && candidates === 1) return best;
 
       let known = new Map(fallback.map(({ move, value }) => [move, value]));
@@ -266,12 +275,14 @@ function createSearch(rules, evaluation) {
           }
           known = ordered;
           best = pack(top, depth, played);
-          onUpdate?.(best);
+          if (!verifyHint || depth >= 2) onUpdate?.(best);
           if (top[0].value >= MATE - 1000 || (roots.length === 1 && !searchMove)) break;
+          if (depth >= 2) this.deadline = Math.min(this.deadline, started + softTime);
         }
       } catch (error) {
         if (error !== EXPIRED) throw error;
       }
+      if (verifyHint && best.depth < 2 && best.lines[0]?.score.mate !== 1) return pack([], best.depth);
       return { ...best, nodes: this.nodes };
     }
   }
